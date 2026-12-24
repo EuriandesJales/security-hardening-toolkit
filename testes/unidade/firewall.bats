@@ -75,14 +75,7 @@ F
     falso sshd 0 $'port 2222\n'
     REGRAS='ufw allow from 192.168.0.0/24 to any port 2222'
     ATIVOS=ssh.service SHT_SSH_CONNECTION="10.0.0.9 5 10.0.0.1 2222" rodar
-    grep -q 'ufw limit from 10.0.0.9 to any port 2222 proto tcp' "$CHAMADAS"
-}
-
-@test "regra que bloqueia a porta do SSH não conta como liberada" {
-    falso sshd 0 $'port 2222\n'
-    REGRAS='ufw deny 2222/tcp'
-    ATIVOS=ssh.service rodar
-    grep -q 'ufw limit 2222/tcp' "$CHAMADAS"
+    grep -q 'ufw prepend limit from 10.0.0.9 to any port 2222 proto tcp' "$CHAMADAS"
 }
 
 @test "firewall já ligado mantém as escolhas de saída e encaminhamento" {
@@ -196,4 +189,45 @@ F
     falso sshd 0 $'Port 2222\nAddressFamily any\n'; falso ss
     ATIVOS=ssh.service rodar
     grep -q 'ufw limit 2222/tcp' "$CHAMADAS"
+}
+
+@test "regra que não libera a entrada do SSH pela rede não conta como liberação" {
+    falso sshd 0 $'port 22\n'
+    local regra
+    for regra in 'ufw allow out 22/tcp' 'ufw route allow proto tcp from any to any port 22' \
+                 "ufw allow 80/tcp comment 'antiga 22 agora'" 'ufw allow 22/udp' 'ufw allow from any to any port 22 proto udp'; do
+        : >"$CHAMADAS"
+        REGRAS="$regra" ATIVOS=ssh.service rodar
+        grep -q 'ufw limit 22/tcp' "$CHAMADAS" || { echo "aceitou: $regra"; false; }
+    done
+}
+
+@test "regra só para uma interface: fica, e o endereço atual também entra" {
+    falso sshd 0 $'port 22\n'
+    REGRAS='ufw allow in on tailscale0 to any port 22' ATIVOS=ssh.service SHT_SSH_CONNECTION='10.0.0.9 5 10.0.0.1 22' rodar
+    run ! grep -q 'ufw limit 22/tcp' "$CHAMADAS"
+    grep -q 'ufw prepend limit from 10.0.0.9 to any port 22 proto tcp' "$CHAMADAS"
+}
+
+@test "liberações comuns são reconhecidas" {
+    falso sshd 0 $'port 22\n'
+    local regra
+    for regra in 'ufw allow 22' 'ufw allow 22/tcp' 'ufw limit OpenSSH' "ufw limit 22/tcp comment 'SSH'" 'ufw allow in 22/tcp' \
+                 'ufw allow 22,80/tcp' 'ufw allow from any to any port 22 proto tcp' 'ufw allow to any port 22'; do
+        : >"$CHAMADAS"
+        REGRAS="$regra" ATIVOS=ssh.service rodar
+        run ! grep -q 'ufw limit' "$CHAMADAS" || { echo "não reconheceu: $regra"; false; }
+    done
+}
+
+@test "SSH que a pessoa bloqueou continua bloqueado, menos para a conexão atual" {
+    falso sshd 0 $'port 2222\n'
+    export REGRAS='ufw deny 2222/tcp' ATIVOS=ssh.service
+    rodar
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"bloqueou"* ]]
+    run ! grep -q 'ufw limit' "$CHAMADAS"
+    SHT_SSH_CONNECTION='10.0.0.9 5 10.0.0.1 2222' rodar
+    grep -q 'ufw prepend limit from 10.0.0.9 to any port 2222 proto tcp' "$CHAMADAS"
+    run ! grep -q 'ufw limit 2222' "$CHAMADAS"
 }

@@ -114,3 +114,21 @@ F
     [ ! -L "$resolv" ]
     [ ! -e "$conf" ]
 }
+
+@test "DNS escolhido na tela de rede é mantido" {
+    cat >"$FALSOS/nmcli" <<'F'
+#!/usr/bin/env bash
+case "$*" in
+    *"show --active") printf 'id-1:802-3-ethernet\nid-2:wireguard\n' ;;
+    *id-1) printf '%s\n' "$DNS_DA_REDE" ;;
+    *id-2) echo 10.2.0.1 ;;
+esac
+F
+    chmod +x "$FALSOS/nmcli"
+    DNS_DA_REDE=1.1.1.1 rodar
+    [ "$status" -eq 10 ]
+    [[ "$(cat "$SHT_MOTIVO")" == *"DNS"* ]]
+    [ ! -e "$conf" ]
+    DNS_DA_REDE='' rodar          # o DNS de uma VPN não é escolha para a rede toda
+    [ "$status" -eq 0 ]
+}

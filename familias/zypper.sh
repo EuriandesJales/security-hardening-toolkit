@@ -8,6 +8,11 @@ familia_atualizar() {
         aviso "No Tumbleweed, o ideal é rodar 'sudo zypper dup' e reiniciar antes de instalar."
     fi
 }
-familia_disponivel() { zypper --non-interactive --quiet --no-refresh search --match-exact "$1" &>/dev/null; }
+familia_disponivel() {
+    local rc=0
+    env ZYPP_LOCK_TIMEOUT=120 zypper --non-interactive --quiet --no-refresh search --match-exact "$1" &>/dev/null || rc=$?
+    if [[ $rc -eq 7 ]]; then falhar "Há outro programa instalando ou atualizando. Espere ele terminar e rode de novo."; fi
+    return "$rc"
+}
 familia_instalado()  { rpm -q "$1" &>/dev/null; }
 familia_instalar()   { _zypper install --auto-agree-with-licenses "$@"; }

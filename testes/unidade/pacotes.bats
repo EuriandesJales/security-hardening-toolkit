@@ -116,3 +116,29 @@ F
     carregar_familia fedora; [ "$(nome_pacote fail2ban)" = fail2ban-server ]
     carregar_familia debian; [ "$(nome_pacote fail2ban)" = fail2ban ]
 }
+
+@test "openSUSE: gerenciador ocupado não vira 'pacote não existe'" {
+    carregar_familia opensuse
+    falso rpm 1; falso zypper 7
+    run instalar_pacotes ufw
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"outro programa"* ]]
+    [[ "$output" != *"repositórios"* ]]
+    falso zypper 104
+    run instalar_pacotes ufw
+    [[ "$output" == *"repositórios"* ]]
+}
+
+@test "Arch: espera outro programa terminar e, se não terminar, explica" {
+    carregar_familia arch
+    mkdir -p "$SHT_RAIZ/var/lib/pacman"; : >"$SHT_RAIZ/var/lib/pacman/db.lck"
+    printf '#!/bin/sh\nrm -f "$SHT_RAIZ/var/lib/pacman/db.lck"\n' >"$FALSOS/sleep"; chmod +x "$FALSOS/sleep"
+    falso pacman
+    run familia_instalar ufw
+    [ "$status" -eq 0 ]
+    : >"$SHT_RAIZ/var/lib/pacman/db.lck"; falso sleep; : >"$CHAMADAS"
+    run familia_instalar ufw
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"db.lck"* ]]
+    run ! grep -q '^pacman -S' "$CHAMADAS"
+}

@@ -239,7 +239,8 @@ if [[ -z "${SHT_SO:-}" ]]; then
     passo "VPN, portas e pendrive"
     conferir "VPN liga, leva IPv4, IPv6 e DNS, e desliga" remoto v_vpn
     conferir "cortar o servidor da VPN" remoto v_vpn_corta
-    juntos "queda da VPN avisa e a internet volta" v_vpn_caiu "porta nova avisa uma vez só" v_portas "vírus no pendrive avisa e não move" v_pendrive
+    juntos "queda da VPN avisa e a internet volta" v_vpn_caiu "porta nova avisa uma vez só" v_portas
+    juntos "OpenVPN liga, e a queda avisa e solta a internet" v_openvpn "vírus no pendrive avisa e não move" v_pendrive
 fi
 
 passo "reiniciando"

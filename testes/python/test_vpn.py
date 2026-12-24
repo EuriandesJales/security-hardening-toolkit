@@ -18,7 +18,7 @@ PublicKey = {K}
 AllowedIPs = 0.0.0.0/0
 Endpoint = 1.2.3.4:51820
 """
-OVPN = "client\ndev tun\nproto udp\nremote us.example.net 1194\ncipher AES-256-GCM\nauth-user-pass\n<ca>\nABC\n</ca>\n"
+OVPN = "client\ndev tun\nproto udp\nremote us.example.net 1194\ncipher AES-256-GCM\nauth-user-pass\n<ca>\n-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n</ca>\n"
 
 
 @pytest.mark.parametrize("linha", ["PostUp = touch /tmp/x", "PreUp=id", "PostDown = id", "PreDown = id", "SaveConfig = true",
@@ -173,3 +173,48 @@ def test_conexao_que_falha_desfaz_tudo(monkeypatch):
     assert len(derrubadas) == 2 and ler_json(vpn.ESTADO, {})["situacao"] == "desligada"
     with pytest.raises(vpn.ErroVPN):
         vpn.conectar_ultima()
+
+
+# ---- arquivos .ovpn feitos para enganar o filtro
+
+@pytest.mark.parametrize("ataque", [
+    # O OpenVPN lê linhas em pedaços de 255 caracteres: o "</ca>" escondido fecharia o bloco só para ele.
+    "<ca>\n" + "A" * 255 + "</ca>\nplugin /usr/lib/openvpn/x.so id\n</ca>\n",
+    "<ca>\n-----BEGIN CERTIFICATE-----\n" + "A" * 255 + "</ca>\nplugin /x.so\n-----END CERTIFICATE-----\n</ca>\n",
+    "<ca>\n-----BEGIN CERTIFICATE-----\n" + "A" * 300 + "\n-----END CERTIFICATE-----\n</ca>\n",
+    "verify-x509-name " + "a" * 238 + "plugin /x.so\n",
+    "<ca>\nABC\n</ca>\n",
+])
+def test_openvpn_nao_aceita_linha_longa_nem_bloco_que_nao_seja_chave(ataque):
+    with pytest.raises(vpn.ErroVPN):
+        vpn.ler_openvpn(OVPN + ataque)
+
+
+def test_openvpn_descarta_o_texto_em_volta_do_certificado():
+    bloco = "<cert>\nCertificate:\n    Issuer: CN=x\n-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n</cert>\n"
+    limpo = vpn.ler_openvpn(OVPN + bloco)[0]
+    assert "Issuer" not in limpo and limpo.count("QUJD") == 2
+    chave = "<tls-crypt>\n#\n# 2048 bit\n#\n-----BEGIN OpenVPN Static key V1-----\n" + "0a" * 16 + "\n-----END OpenVPN Static key V1-----\n</tls-crypt>\n"
+    assert "0a" * 16 in vpn.ler_openvpn(OVPN + chave)[0]
+
+
+# ---- a queda do OpenVPN também tem de ser percebida, e nunca prender a internet
+
+def test_openvpn_sai_quando_o_servidor_some():
+    limpo = vpn.ler_openvpn(OVPN + "persist-tun\nping-restart 60\nkeepalive 10 60\nping-exit 9999\n")[0].splitlines()
+    assert "ping-exit 120" in limpo and "ping 15" in limpo
+    assert 'pull-filter ignore "ping-restart"' in limpo and 'pull-filter ignore "ping-exit"' in limpo
+    assert not {"persist-tun", "ping-restart 60", "keepalive 10 60", "ping-exit 9999"} & set(limpo)
+
+
+def test_openvpn_preso_reconectando_conta_como_queda(emitidos, monkeypatch):
+    monkeypatch.setattr(vpn, "_derrubar", lambda: None)
+    monkeypatch.setattr(vpn, "_falhas", 0)
+    monkeypatch.setattr(vpn, "INTERFACE_OPENVPN", "nao-existe1")
+    monkeypatch.setattr(vpn, "rodar", lambda *a, **k: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""}))
+    vpn._publicar("ligada", nome="US-1", host="1.2.3.4", tipo="OpenVPN")
+    vpn.vigiar()
+    assert emitidos == []          # pode ser só uma reconexão
+    vpn.vigiar()
+    vpn.vigiar()
+    assert len(emitidos) == 1 and "caiu" in emitidos[0][0]

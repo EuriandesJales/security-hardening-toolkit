@@ -4,7 +4,7 @@ load ../apoio
 setup() {
     preparar; falso_systemctl; preparar_modulo ssh
     falso sshd 0 $'port 2222\nport 22022\n'
-    falso fail2ban-client
+    falso fail2ban-client; falso ufw 0 'Status: active'
     export SHT_SSH_CONNECTION=''
     regra="$SHT_RAIZ/etc/fail2ban/jail.d/10-secops.local"
 }
@@ -59,7 +59,6 @@ banir() {
 
 @test "o bloqueio vem antes das outras regras, também no UFW antigo do Fedora" {
     falso logger
-    falso ufw
     banir 192.0.2.7
     grep -q 'ufw prepend deny from 192.0.2.7 to any' "$CHAMADAS"
 
@@ -68,6 +67,7 @@ banir() {
 #!/usr/bin/env bash
 echo "ufw $*" >>"$CHAMADAS"
 case "$*" in
+    status) echo "Status: active" ;;
     prepend*) exit 1 ;;
     "status numbered") printf '%s\n' '[ 1] 22/tcp  LIMIT IN  Anywhere' '[ 2] 80/tcp  ALLOW IN  Anywhere' '[ 3] 22/tcp (v6)  LIMIT IN  Anywhere (v6)' ;;
     "insert 1 deny from 2001:"*) exit 1 ;;
@@ -80,4 +80,32 @@ F
     [ "$status" -eq 0 ]
     grep -q 'ufw insert 3 deny from 2001:db8::7 to any' "$CHAMADAS"
     grep -q 'logger -t fail2ban Ban 2001:db8::7' "$CHAMADAS"
+}
+
+@test "bloqueio que não aconteceu não é anunciado" {
+    falso logger; falso ufw 1
+    banir 192.0.2.7
+    [ "$status" -ne 0 ]
+    falso ufw 0 'Status: inactive'
+    banir 192.0.2.7
+    [ "$status" -ne 0 ]
+    run ! grep -q logger "$CHAMADAS"
+}
+
+@test "sem o UFW ligado, vale a ação de bloqueio da distro" {
+    falso ufw 0 'Status: inactive'
+    ATIVOS=ssh.service rodar
+    [ "$status" -eq 0 ]
+    [[ "$output" == *UFW* ]]
+    run ! grep -q banaction "$regra"
+}
+
+@test "o que a pessoa já definiu no fail2ban continua valendo" {
+    mkdir -p "$SHT_RAIZ/etc/fail2ban/jail.d"
+    printf '[DEFAULT]\nignoreip = 203.0.113.7\nbantime  = 1d\n#maxretry = 9\n' >"$SHT_RAIZ/etc/fail2ban/jail.local"
+    ATIVOS=ssh.service rodar
+    [ "$status" -eq 0 ]
+    run ! grep -qE '^(ignoreip|bantime)' "$regra"
+    grep -qx 'maxretry = 5' "$regra"
+    grep -qx 'findtime = 10m' "$regra"
 }

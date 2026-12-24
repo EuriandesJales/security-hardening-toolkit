@@ -105,3 +105,14 @@ preparar_instalador() {
     printf '\n' | timeout 10 script -qec "'$REPO/install.sh'" /dev/null
     [ -e "$HOME/a" ]
 }
+
+@test "o .bashrc é guardado inteiro antes de perder os atalhos antigos" {
+    export USUARIO_HOME="$SHT_RAIZ/home/teste" USUARIO_ALVO; USUARIO_ALVO=$(id -un)
+    mkdir -p "$USUARIO_HOME"
+    printf 'meu\n# >>> secops-aliases >>>\nalias x=y\n# <<< secops-aliases <<<\n' >"$USUARIO_HOME/.bashrc"
+    source "$REPO/lib/saida.sh"; source "$REPO/lib/acoes.sh"; source "$REPO/lib/sistema.sh"; source "$REPO/lib/legado.sh"
+    como_usuario() { "$@"; }
+    legado_substituir secops
+    [ "$(cat "$USUARIO_HOME/.bashrc")" = meu ]
+    grep -rq 'alias x=y' "$SHT_RAIZ/var/lib/secops/copias"
+}

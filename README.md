@@ -52,7 +52,7 @@ Antes de qualquer mudança, a ferramenta instala o `etckeeper` e guarda o estado
 | `firewall` | Instala o UFW, bloqueia o que vem de fora e libera o que sai. Se você usa SSH, libera a porta certa, com limite de tentativas |
 | `ssh` | Instala o fail2ban, que bloqueia por 1 hora quem erra a senha do SSH 5 vezes. Só entra se o computador aceita SSH |
 | `kernel` | Esconde informações internas do kernel e dificulta alguns ataques. Na família Arch com GRUB, também liga o AppArmor no boot |
-| `dns` | Usa o Quad9, que criptografa as consultas e bloqueia sites maliciosos conhecidos. Se você já escolheu um DNS, ele é mantido |
+| `dns` | Usa o Quad9, que criptografa as consultas e bloqueia sites maliciosos conhecidos. Se você já escolheu um DNS, inclusive nas configurações de rede, ele é mantido |
 | `antivirus` | Instala o ClamAV e mantém a lista de vírus atualizada. Com interface gráfica, instala também o ClamTk |
 | `secops` | Instala o painel `secops` e as notificações |
 | `scans` | Agenda verificações da pasta Downloads, da pasta pessoal e dos programas do sistema |
@@ -96,7 +96,7 @@ A VPN troca o endereço que os sites veem e o país de onde você parece acessar
 grátis no [Proton VPN](https://protonvpn.com), baixe o arquivo WireGuard de um ou mais países e
 importe na aba VPN; a tecla `d` mostra o passo a passo. Depois, `f` conecta ao mais rápido.
 
-Se a conexão cair, você recebe um aviso e a internet continua **sem** a VPN. O provedor da VPN
+Se a conexão cair, a internet para por até uns 5 minutos; depois você recebe um aviso e ela volta **sem** a VPN. O provedor da VPN
 passa a ver os sites que você acessa, no lugar da sua operadora, então escolha um em que confie.
 
 ### Abrir um programa suspeito
@@ -165,9 +165,13 @@ sudo rm /etc/systemd/resolved.conf.d/10-secops-dns.conf /etc/NetworkManager/conf
 sudo systemctl restart systemd-resolved
 ```
 
+Se antes o seu computador não usava o systemd-resolved, o `/etc/resolv.conf` original, e no openSUSE também
+o `/etc/sysconfig/network/config`, estão guardados em `/var/lib/secops/copias`.
+
 **Painel, verificações, pendrives e VPN**
 
 ```bash
+sudo /usr/local/sbin/secops-admin vpn-desligar
 sudo systemctl disable --now secops-coletor secops-avisos secops-vpn
 for t in /etc/systemd/system/secops-scan-*.timer; do sudo systemctl disable --now "$(basename "$t")"; done
 sudo rm -r /etc/systemd/system/secops-{coletor,avisos,vpn,scan}* /etc/tmpfiles.d/secops.conf /etc/systemd/journald.conf.d/10-secops.conf
@@ -214,6 +218,7 @@ Os programas instalados saem pelo gerenciador de pacotes da sua distro.
 - **Docker:** as portas que ele publica passam por fora do UFW. Prefira publicar em `127.0.0.1`.
 - **Antivírus:** o ClamAV detecta menos que antivírus comerciais. "Nada encontrado" não é garantia.
   Arquivos suspeitos da pasta pessoal são isolados sozinhos, menos os de e-mail; em pendrives, você decide.
+  O que você restaurar não é acusado de novo, a não ser que o arquivo mude. Arquivos acima de 200 MB não são verificados.
 - **Pendrives:** a verificação avisa, mas não impede o uso. Espere o resultado antes de abrir os arquivos.
 - **Navegadores:** podem mostrar "gerenciado pela sua organização". É a política que instala as extensões.
 - **Arch:** o Brave e o chkrootkit vêm do AUR, mantido pela comunidade, e só se você já usa `yay` ou `paru`.

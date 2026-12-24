@@ -21,7 +21,7 @@ _nomes_resolvem() {
 
 # Imprime por que a pessoa já cuida do próprio DNS; devolve 1 se não cuida.
 _dns_proprio() {
-    local raiz="${SHT_RAIZ:-}" arquivo
+    local raiz="${SHT_RAIZ:-}" arquivo uuid tipo
     for arquivo in "$raiz"/etc/systemd/resolved.conf "$raiz"/etc/systemd/resolved.conf.d/*.conf; do
         [[ "$arquivo" == "$raiz$_CONF_RESOLVED" ]] && continue
         if grep -qsE '^[[:space:]]*DNS=[^[:space:]]' "$arquivo"; then
@@ -33,6 +33,14 @@ _dns_proprio() {
         echo "este computador já usa um servidor de DNS próprio"
         return 0
     fi
+    # Escolhido na tela de rede. O DNS que vem com uma VPN não conta: ele só vale para ela.
+    while IFS=: read -r uuid tipo; do
+        case "$tipo" in ''|vpn|wireguard|tun|loopback|bridge) continue ;; esac
+        if nmcli -g ipv4.dns,ipv6.dns connection show "$uuid" 2>/dev/null | grep '[0-9a-f]' >/dev/null; then
+            echo "você já escolheu um DNS nas configurações de rede"
+            return 0
+        fi
+    done < <(nmcli -t -f UUID,TYPE connection show --active 2>/dev/null)
     return 1
 }
 
@@ -104,5 +112,5 @@ instalar_modulo() {
     fi
 
     _concluido=1
-    feito "DNS criptografado em uso."
+    feito "DNS do Quad9 em uso, criptografado sempre que a rede permitir."
 }

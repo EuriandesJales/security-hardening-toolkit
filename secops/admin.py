@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from . import portas, vpn
-from .comum import rodar, sair
+from .comum import ler_json, rodar, sair
 from .scans import SCANS
 
 DIAS = {"diario": "", "seg": "Mon ", "ter": "Tue ", "qua": "Wed ", "qui": "Thu ", "sex": "Fri ", "sab": "Sat ", "dom": "Sun "}
@@ -57,22 +57,46 @@ def porta_abrir(alvo):
     tipo = "limit" if alvo.endswith("/tcp") and alvo.split("/")[0] in portas_do_ssh() else "allow"
     _comando("ufw", tipo, alvo, "comment", "secops")
     print(f"Porta {alvo} aberta para a rede.")
+    _ressalvas(alvo)
+
+
+def _confirmar_ssh(alvo, confirmacao):
+    if _porta(alvo).endswith("/tcp") and alvo.split("/")[0] in portas_do_ssh() and confirmacao != "--mesmo-sendo-ssh":
+        sair("Esta é a porta do SSH: isso pode impedir seu acesso remoto. Para confirmar, acrescente --mesmo-sendo-ssh", 3)
+
+
+def _ressalvas(alvo):
+    """O que faz a regra não valer, ou valer só em parte."""
+    numero, tipo = alvo.split("/")
+    if "Status: active" not in rodar(["ufw", "status"]).stdout:
+        print("Atenção: o firewall está desligado. As regras só valem quando ele ligar: sudo ufw enable")
+    if any(p["programa"] == "docker-proxy" and (str(p["numero"]), p["tipo"]) == (numero, tipo)
+           for p in ler_json(portas.ARQ_ATUAL, {"portas": []})["portas"]):
+        print("Atenção: esta porta é do Docker, que passa por fora do firewall. Para fechá-la, publique em 127.0.0.1.")
 
 
 def porta_bloquear(alvo, confirmacao=""):
-    if alvo.endswith("/tcp") and _porta(alvo).split("/")[0] in portas_do_ssh() and confirmacao != "--mesmo-sendo-ssh":
-        sair("Esta é a porta do SSH: bloquear pode impedir seu acesso remoto. Para confirmar, acrescente --mesmo-sendo-ssh", 3)
+    _confirmar_ssh(alvo, confirmacao)
     _tirar_regras(_porta(alvo))
     # O UFW 0.35, do Fedora, não tem "prepend"; e "insert 1" falha quando ainda não há regras.
     regra = ["deny", alvo, "comment", "secops"]
     if all(rodar(["ufw", *posicao, *regra]).returncode != 0 for posicao in (["prepend"], ["insert", "1"])):
         _comando("ufw", *regra)
     print(f"Porta {alvo} bloqueada para a rede. O programa continua aberto neste computador.")
+    _ressalvas(alvo)
 
 
-def porta_padrao(alvo):
+def porta_padrao(alvo, confirmacao=""):
+    _confirmar_ssh(alvo, confirmacao)
     _tirar_regras(_porta(alvo))
-    print(f"Regras da porta {alvo} removidas: vale o padrão, que é bloquear o que vem de fora.")
+    numero = alvo.split("/")[0]
+    outras = [l for l in rodar(["ufw", "show", "added"]).stdout.splitlines()
+              if l.startswith("ufw ") and re.search(rf"[ ,]{numero}(?![\d:])", l.split(" comment ")[0])]
+    if outras:
+        print(f"Ainda há regras suas para a porta {numero}, que não apaguei:\n" + "\n".join(outras))
+    else:
+        print(f"Regras da porta {alvo} removidas: vale o padrão, que é bloquear o que vem de fora.")
+    _ressalvas(alvo)
 
 
 def porta_conhecer(alvo):
@@ -145,7 +169,7 @@ def vpn_ao_ligar(resposta):
 
 # ação: (função, mínimo e máximo de valores)
 ACOES = {
-    "porta-abrir": (porta_abrir, 1, 1), "porta-bloquear": (porta_bloquear, 1, 2), "porta-padrao": (porta_padrao, 1, 1),
+    "porta-abrir": (porta_abrir, 1, 1), "porta-bloquear": (porta_bloquear, 1, 2), "porta-padrao": (porta_padrao, 1, 2),
     "porta-conhecer": (porta_conhecer, 1, 1), "porta-esquecer": (porta_esquecer, 1, 1),
     "scan-rodar": (scan_rodar, 1, 1), "scan-agendar": (scan_agendar, 3, 3),
     "vpn-importar": (vpn_importar, 1, 1), "vpn-importar-antigos": (vpn_importar_antigos, 0, 0),

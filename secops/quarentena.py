@@ -5,11 +5,14 @@ import shutil
 import stat
 from pathlib import Path
 
-from .comum import agora, estado_do_usuario, gravar_json, ler_json
+from .comum import agora, estado_do_usuario, gravar_json, ler_json, trava
 
 # Uma caixa de e-mail inteira pode ser um arquivo só: isolar apagaria as mensagens da pessoa.
 NUNCA_ISOLAR = (".thunderbird", ".mozilla-thunderbird", ".local/share/evolution", ".local/share/geary",
-                ".var/app/org.mozilla.Thunderbird", ".var/app/org.gnome.Evolution", "snap/thunderbird", "Mail")
+                ".var/app/org.mozilla.Thunderbird", ".var/app/org.gnome.Evolution", "snap/thunderbird", "Mail", ".mail",
+                ".betterbird", ".claws-mail", ".sylpheed-2.0", ".mutt", ".local/share/local-mail", ".local/share/kmail2",
+                ".local/share/akonadi", ".local/share/.local-mail.directory", ".var/app/org.kde.kmail2",
+                ".var/app/eu.betterbird.Betterbird", ".var/app/org.claws_mail.Claws-Mail")
 
 
 def _pasta():
@@ -26,13 +29,25 @@ def _arq_registro():
     return estado_do_usuario() / "quarentena.json"
 
 
+def _trava(nome):
+    """Duas verificações ao mesmo tempo não podem apagar a anotação uma da outra."""
+    return trava(estado_do_usuario() / f"{nome}.lock")
+
+
+def _arq_confiaveis():
+    return estado_do_usuario() / "confiaveis.json"
+
+
 def _arq_achados():
     return estado_do_usuario() / "achados.json"
 
 
 def sha256(caminho):
+    soma = hashlib.sha256()
     with open(caminho, "rb") as arquivo:
-        return hashlib.file_digest(arquivo, "sha256").hexdigest()
+        while pedaco := arquivo.read(1 << 20):
+            soma.update(pedaco)
+    return soma.hexdigest()
 
 
 def isola_sozinho(caminho):
@@ -41,18 +56,36 @@ def isola_sozinho(caminho):
         relativo = Path(caminho).resolve().relative_to(Path.home().resolve())
     except ValueError:
         return False
+    if relativo.suffix.lower() in (".eml", ".mbox", ".mbx") or {"Maildir", ".maildir"} & set(relativo.parts):
+        return False
     return not any(relativo.is_relative_to(p) for p in NUNCA_ISOLAR)
+
+
+# ---- arquivos que a pessoa restaurou ou mandou ignorar: vale para o conteúdo, não para o nome
+
+def _confiar(soma):
+    with _trava("confiaveis"):
+        gravar_json(_arq_confiaveis(), sorted({*ler_json(_arq_confiaveis(), []), soma}))
+
+
+def confiavel(caminho):
+    confiaveis = ler_json(_arq_confiaveis(), [])
+    try:
+        return bool(confiaveis) and sha256(caminho) in confiaveis
+    except OSError:
+        return False
 
 
 def isolar(caminho, virus=""):
     """Move para a quarentena, sem permissão de execução, e registra de onde veio."""
-    destino, soma, modo = _guardar(Path(caminho))
-    origem = str(Path(caminho).absolute())
-    _registrar(destino, origem, modo, virus)
-    # O formato do ClamTk é soma:caminho:modo, então não comporta ':' no caminho.
-    linhas = _linhas_clamtk()
-    if not any(c in origem for c in ":\n") and soma not in {l.split(":")[0] for l in linhas}:
-        _gravar_clamtk(linhas + [f"{soma}:{origem}:{modo}"])
+    with _trava("quarentena"):
+        destino, soma, modo = _guardar(Path(caminho))
+        origem = str(Path(caminho).absolute())
+        _registrar(destino, origem, modo, virus)
+        # O formato do ClamTk é soma:caminho:modo, então não comporta ':' no caminho.
+        linhas = _linhas_clamtk()
+        if not any(c in origem for c in ":\n") and soma not in {l.split(":")[0] for l in linhas}:
+            _gravar_clamtk(linhas + [f"{soma}:{origem}:{modo}"])
     esquecer_achado(caminho)
     return destino
 
@@ -98,11 +131,12 @@ def importar_antiga():
     certos, falhas = 0, []
     for arquivo in _antigos():
         try:
-            destino, _, _ = _guardar(arquivo)
+            with _trava("quarentena"):
+                destino, _, _ = _guardar(arquivo)
+                _registrar(destino, "", "644", "")
         except (OSError, ValueError):
             falhas.append(arquivo.name)
             continue
-        _registrar(destino, "", "644", "")
         certos += 1
     return certos, falhas
 
@@ -155,24 +189,28 @@ def _achar(nome):
 
 def restaurar(nome):
     """Devolve ao lugar de origem. Nunca sobrescreve um arquivo que já exista lá."""
-    arquivo, item = _achar(nome)
-    destino = Path(item["origem"]) if item["origem"] else Path.home() / nome
-    if destino.exists() or destino.is_symlink():
-        raise ValueError(f"Já existe um arquivo em {destino}. Mova-o antes de restaurar.")
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    soma = sha256(arquivo)
-    shutil.move(arquivo, destino)
-    # Nada de setuid ou setgid na volta.
-    destino.chmod(int(item["modo"], 8) & 0o777)
-    _esquecer(nome, soma)
+    with _trava("quarentena"):
+        arquivo, item = _achar(nome)
+        destino = Path(item["origem"]) if item["origem"] else Path.home() / nome
+        if destino.exists() or destino.is_symlink():
+            raise ValueError(f"Já existe um arquivo em {destino}. Mova-o antes de restaurar.")
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        soma = sha256(arquivo)
+        # Antes de devolver: senão a próxima verificação o levaria embora de novo.
+        _confiar(soma)
+        shutil.move(arquivo, destino)
+        # Nada de setuid ou setgid na volta.
+        destino.chmod(int(item["modo"], 8) & 0o777)
+        _esquecer(nome, soma)
     return destino
 
 
 def apagar(nome):
-    arquivo, _ = _achar(nome)
-    soma = sha256(arquivo)
-    arquivo.unlink()
-    _esquecer(nome, soma)
+    with _trava("quarentena"):
+        arquivo, _ = _achar(nome)
+        soma = sha256(arquivo)
+        arquivo.unlink()
+        _esquecer(nome, soma)
 
 
 # ---- achados que esperam uma decisão da pessoa (pendrive, correio)
@@ -182,13 +220,24 @@ def achados():
 
 
 def guardar_achado(caminho, virus):
-    lista = [a for a in achados() if a["caminho"] != str(caminho)]
-    lista.append({"caminho": str(caminho), "virus": virus, "quando": agora()})
-    gravar_json(_arq_achados(), lista[-200:])
+    with _trava("achados"):
+        lista = [a for a in achados() if a["caminho"] != str(caminho)]
+        lista.append({"caminho": str(caminho), "virus": virus, "quando": agora()})
+        gravar_json(_arq_achados(), lista[-200:])
 
 
 def esquecer_achado(caminho):
-    lista = achados()
-    restantes = [a for a in lista if a["caminho"] != str(caminho)]
-    if len(restantes) != len(lista):
-        gravar_json(_arq_achados(), restantes)
+    with _trava("achados"):
+        lista = achados()
+        restantes = [a for a in lista if a["caminho"] != str(caminho)]
+        if len(restantes) != len(lista):
+            gravar_json(_arq_achados(), restantes)
+
+
+def ignorar(caminho):
+    """Tira da lista e não acusa mais este conteúdo."""
+    try:
+        _confiar(sha256(caminho))
+    except OSError:
+        pass                  # o pendrive já saiu: só some da lista
+    esquecer_achado(caminho)

@@ -96,3 +96,48 @@ def test_bloquear_funciona_no_ufw_antigo_do_fedora(comandos, monkeypatch, vazio)
     monkeypatch.setattr(admin, "rodar", rodar)
     admin.principal(["porta-bloquear", "80/tcp"])
     assert ("ufw deny 80/tcp comment secops" if vazio else "ufw insert 1 deny 80/tcp comment secops") in comandos
+
+
+def test_regra_padrao_no_ssh_tambem_exige_confirmacao(comandos):
+    with pytest.raises(SystemExit) as saida:
+        admin.principal(["porta-padrao", "2222/tcp"])
+    assert saida.value.code == 3 and comandos == []
+    admin.principal(["porta-padrao", "2222/tcp", "--mesmo-sendo-ssh"])
+    assert "ufw --force delete limit 2222/tcp" in comandos
+
+
+@pytest.fixture
+def ufw(comandos, monkeypatch):
+    """Respostas do ufw para as conferências depois da ação."""
+    respostas = {"status": "Status: active\n", "added": ""}
+    original = admin.rodar
+    def rodar(comando, **opcoes):
+        if comando[:2] == ["ufw", "status"]:
+            return type("R", (), {"returncode": 0, "stdout": respostas["status"], "stderr": ""})
+        if comando[:3] == ["ufw", "show", "added"]:
+            return type("R", (), {"returncode": 0, "stdout": respostas["added"], "stderr": ""})
+        return original(comando, **opcoes)
+    monkeypatch.setattr(admin, "rodar", rodar)
+    return respostas
+
+
+def test_nao_promete_bloqueio_com_o_firewall_desligado(ufw, capsys):
+    admin.principal(["porta-bloquear", "80/tcp"])
+    assert "desligado" not in capsys.readouterr().out
+    ufw["status"] = "Status: inactive\n"
+    admin.principal(["porta-bloquear", "80/tcp"])
+    assert "firewall está desligado" in capsys.readouterr().out
+
+
+def test_regra_padrao_conta_as_regras_que_sobraram(ufw, capsys):
+    ufw["added"] = "Added user rules:\nufw allow 8080\nufw allow 80801/tcp\n"
+    admin.principal(["porta-padrao", "8080/tcp"])
+    saida = capsys.readouterr().out
+    assert "ufw allow 8080\n" in saida and "80801" not in saida
+
+
+def test_porta_do_docker_passa_por_fora_do_firewall(ufw, capsys):
+    from secops import portas
+    portas.gravar_para_usuario(portas.ARQ_ATUAL, {"portas": [{"numero": 80, "tipo": "tcp", "programa": "docker-proxy"}]})
+    admin.principal(["porta-bloquear", "80/tcp"])
+    assert "Docker" in capsys.readouterr().out

@@ -5,7 +5,19 @@
 familia_atualizar()  { :; }
 familia_disponivel() { pacman -Si "$1" &>/dev/null; }
 familia_instalado()  { pacman -Q "$1" &>/dev/null; }
+_esperar_pacman() {
+    local trava="${SHT_RAIZ:-}/var/lib/pacman/db.lck" vezes=0
+    while [[ -e "$trava" ]]; do
+        if ((++vezes > 60)); then
+            erro "Há outro programa instalando ou atualizando. Se não houver nenhum aberto, sobrou uma trava antiga:"
+            erro "  sudo rm /var/lib/pacman/db.lck"
+            return 1
+        fi
+        sleep 2
+    done
+}
 familia_instalar() {
+    simulando || _esperar_pacman || return 1
     executar pacman -S --noconfirm --needed "$@" && return 0
     erro "O pacman não conseguiu instalar: $*"
     erro "Quase sempre é o sistema desatualizado. Rode 'sudo pacman -Syu' e tente de novo."

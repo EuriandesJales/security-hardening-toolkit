@@ -158,6 +158,36 @@ v_vpn_caiu() {
     sudo cat /run/secops/vpn.json; sudo wg show; return 1
 }
 
+# Servidor OpenVPN numa rede separada. Ao sumir, a internet tem de voltar e o aviso, chegar.
+v_openvpn() {
+    local pasta i; pasta=$(mktemp -d); cd "$pasta"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=teste -keyout chave -out cert 2>/dev/null
+    openssl dhparam -dsaparam -out dh 2048 2>/dev/null
+    sudo ip netns add ovpn
+    sudo ip link add ovpn0 type veth peer name ovpn1 netns ovpn
+    sudo ip addr add 10.96.0.2/24 dev ovpn0; sudo ip link set ovpn0 up
+    sudo ip netns exec ovpn bash -euc 'ip addr add 10.96.0.1/24 dev ovpn1; ip link set ovpn1 up; ip link set lo up'
+    sudo systemd-run --quiet --collect --unit=servidor-ovpn --property=NetworkNamespacePath=/run/netns/ovpn \
+        "$(command -v openvpn || echo /usr/sbin/openvpn)" --dev tun9 --server 10.97.0.0 255.255.255.0 --topology subnet --port 1194 --proto udp \
+        --ca "$pasta/cert" --cert "$pasta/cert" --key "$pasta/chave" --dh "$pasta/dh" --duplicate-cn \
+        --keepalive 10 60 --push 'dhcp-option DNS 10.97.0.1'
+    { printf '%s\n' client 'dev tun' 'proto udp' 'remote 10.96.0.1 1194' persist-tun 'up /tmp/invadido.sh'
+      echo '<ca>'; cat cert; echo '</ca>'; echo '<cert>'; cat cert; echo '</cert>'; echo '<key>'; cat chave; echo '</key>'
+    } | sudo /usr/local/sbin/secops-admin vpn-importar DE-9
+    sudo /usr/local/sbin/secops-admin vpn-conectar DE-9
+    ip route get 1.1.1.1 | grep 'dev secops1'
+    ping -c 2 -W 2 10.97.0.1
+    resolvectl dns | grep '10\.97\.0\.1'
+    sudo systemctl kill -s KILL servidor-ovpn; sudo ip netns del ovpn
+    for ((i = 0; i < 60; i++)); do
+        if grep 'DE-9: os sites voltaram' ~/.local/state/secops/avisos.jsonl; then
+            [[ ! -e /sys/class/net/secops1 ]]; getent ahosts kernel.org; return 0
+        fi
+        sleep 5
+    done
+    sudo cat /run/secops/vpn.json; systemctl status secops-openvpn --no-pager; return 1
+}
+
 v_brave() {
     command -v brave-browser || command -v brave || command -v brave-browser-stable
     python3 -m json.tool /etc/brave/policies/managed/10-secops.json

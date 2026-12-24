@@ -106,3 +106,59 @@ def test_scan_de_root_nao_roda_como_pessoa():
         scans.executar("suid")
     with pytest.raises(SystemExit):
         scans.executar("inventado")
+
+
+# ---- nunca dizer "limpo" sem ter certeza
+
+def test_arquivo_ilegivel_deixa_o_scan_incompleto(pasta):
+    pasta[1].update(rc=2, erro="x: Permission denied")
+    scans.executar("downloads")
+    assert scans.resultado("downloads")["situacao"] == "incompleto"
+
+
+@pytest.mark.parametrize("familia, nome", [("debian", "integridade"), ("fedora", "integridade"), ("arch", "integridade"),
+                                           ("fedora", "chkrootkit")])
+def test_verificador_que_falhou_e_incompleto(isolado, monkeypatch, familia, nome):
+    monkeypatch.setattr(scans, "config", lambda: {"familia": familia})
+    monkeypatch.setattr(scans.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(scans.shutil, "which", lambda _: "/usr/bin/x")
+    monkeypatch.setattr(scans, "rodar", lambda *a, **k: type("R", (), {"returncode": 1, "stdout": "", "stderr": "db locked"}))
+    scans.executar(nome)
+    assert scans.resultado(nome)["situacao"] == "incompleto"
+
+
+@pytest.mark.parametrize("familia, programa", [("debian", "dpkg"), ("fedora", "rpm"), ("opensuse", "rpm"), ("arch", "pacman")])
+def test_integridade_usa_o_gerenciador_da_familia(monkeypatch, emitidos, familia, programa):
+    """O pacote dpkg pode estar instalado em qualquer distro."""
+    usados = []
+    monkeypatch.setattr(scans, "config", lambda: {"familia": familia})
+    monkeypatch.setattr(scans.shutil, "which", lambda _: "/usr/bin/x")
+    def rodar(comando, **_):
+        usados.append(comando[0])
+        return type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})
+    monkeypatch.setattr(scans, "rodar", rodar)
+    scans.integridade()
+    assert usados == [programa]
+
+
+def test_o_que_a_pessoa_restaurou_nao_e_acusado_de_novo(pasta, emitidos):
+    downloads, resposta = pasta
+    resposta.update(rc=1, saida=f"{downloads}/mau.exe: Falso FOUND\n")
+    scans.executar("downloads")
+    quarentena.restaurar("mau.exe")
+    scans.executar("downloads")
+    assert (downloads / "mau.exe").exists() and len(emitidos) == 1
+    (downloads / "mau.exe").write_text("agora é outro")     # mudou: volta a valer o antivírus
+    scans.executar("downloads")
+    assert not (downloads / "mau.exe").exists()
+
+
+def test_o_que_a_pessoa_mandou_ignorar_nao_volta(pasta, casa, emitidos):
+    carta = casa / ".thunderbird/a/Inbox"
+    carta.parent.mkdir(parents=True)
+    carta.write_text("cartas")
+    pasta[1].update(rc=1, saida=f"{carta}: Phish FOUND\n")
+    scans.executar("casa")
+    quarentena.ignorar(str(carta))
+    scans.executar("casa")
+    assert quarentena.achados() == [] and len(emitidos) == 1

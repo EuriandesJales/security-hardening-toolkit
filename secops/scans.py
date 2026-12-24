@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from . import quarentena
-from .comum import (VAR, agora, emitir, estado_do_usuario, gravar_json, gravar_para_usuario, ler_json, novidades,
+from .comum import (VAR, agora, config, emitir, estado_do_usuario, gravar_json, gravar_para_usuario, ler_json, novidades,
                     rodar, sair)
 
 # nome: (descrição, roda como root)
@@ -60,7 +60,7 @@ def verificar_pasta(pasta, ignorar=()):
     achados = interpretar_clamscan(resposta.stdout)
     if resposta.returncode == 2 and not achados and "database" in resposta.stderr.lower():
         raise Incompleto("O antivírus ainda não baixou a lista de vírus. Tente mais tarde.")
-    return achados, resposta.returncode != 2
+    return [a for a in achados if not quarentena.confiavel(a[0])], resposta.returncode != 2
 
 
 def _antivirus(pasta, ignorar=()):
@@ -84,7 +84,7 @@ def _antivirus(pasta, ignorar=()):
         emitir("Antivírus encontrou algo", texto, "critical")
         return "achou", texto, itens
     if not completo:
-        return "limpo", "Nada encontrado, mas alguns arquivos não puderam ser lidos.", []
+        raise Incompleto("Nada encontrado, mas alguns arquivos não puderam ser lidos.")
     return "limpo", "Nada encontrado.", []
 
 
@@ -107,6 +107,18 @@ def _so_novos(nome, itens, titulo, urgencia="critical"):
     return "achou", f"{len(itens)} item(ns), {len(novos)} novo(s).", itens
 
 
+def _motivo(resposta, programa):
+    return (resposta.stderr or resposta.stdout).strip()[-300:] or f"O {programa} falhou."
+
+
+def _conferir(comando):
+    """Estes programas também saem com erro quando acham algo; sem achar nada, foi falha mesmo."""
+    resposta = rodar(comando)
+    if resposta.returncode != 0 and not resposta.stdout.strip():
+        raise Incompleto(_motivo(resposta, comando[0]))
+    return resposta
+
+
 def rkhunter():
     if shutil.which("rkhunter") is None:
         raise Incompleto("O rkhunter não está instalado.")
@@ -120,7 +132,7 @@ def rkhunter():
 def chkrootkit():
     if shutil.which("chkrootkit") is None:
         raise Incompleto("O chkrootkit não está instalado.")
-    resposta = rodar(["chkrootkit", "-q"])
+    resposta = _conferir(["chkrootkit", "-q"])
     # O número do processo muda a cada vez; sem isto, todo aviso pareceria novo.
     itens = [re.sub(r"\d+", "#", l.strip()) for l in resposta.stdout.splitlines()
              if re.search(r"INFECTED|warning|suspicious|possible|sniffer", l, re.I)]
@@ -157,13 +169,16 @@ def interpretar_pacman(saida):
 
 
 def integridade():
-    if shutil.which("dpkg"):
-        itens = interpretar_rpm_dpkg(rodar(["dpkg", "--verify"]).stdout)
-    elif shutil.which("rpm"):
-        itens = interpretar_rpm_dpkg(rodar(["rpm", "-Va", "--nomtime"]).stdout)
-    else:
+    # Pela família, e não pelo programa: o dpkg pode estar instalado em qualquer distro, sem nada dentro.
+    familia = config()["familia"]
+    if familia == "arch":
         resposta = rodar(["pacman", "-Qkk"])
+        if resposta.returncode != 0 and "total files" not in resposta.stdout:
+            raise Incompleto(_motivo(resposta, "pacman"))
         itens = interpretar_pacman(resposta.stdout + resposta.stderr)
+    else:
+        comando = ["dpkg", "--verify"] if familia == "debian" else ["rpm", "-Va", "--nomtime"]
+        itens = interpretar_rpm_dpkg(_conferir(comando).stdout)
     return _so_novos("integridade", sorted(set(itens)), "Programas do sistema foram alterados")
 
 

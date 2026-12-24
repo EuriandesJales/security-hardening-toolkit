@@ -151,3 +151,25 @@ def test_importar_antiga_nao_mistura_nomes_iguais_nem_segue_links(casa):
 def test_sem_quarentena_antiga_nao_ha_nada_a_importar(casa):
     assert q.quantos_antigos() == 0
     assert q.importar_antiga() == (0, [])
+
+
+@pytest.mark.parametrize("correio", [
+    "Maildir/cur/1", ".maildir/new/1", "Correio/Maildir/cur/1", ".claws-mail/x", ".local/share/local-mail/inbox/cur/1",
+    ".local/share/akonadi/file_db_data/1", ".local/share/kmail2/x", ".betterbird/a/Inbox", "Documentos/carta.eml", "backup.mbox",
+])
+def test_correio_de_qualquer_programa_nunca_e_isolado_sozinho(casa, correio):
+    assert not q.isola_sozinho(casa / correio)
+
+
+def test_soma_funciona_em_python_antigo(casa, monkeypatch):
+    monkeypatch.delattr(hashlib, "file_digest", raising=False)     # só existe a partir do 3.11
+    arquivo = criar(casa / "x", "virus" * 1000)
+    assert q.sha256(arquivo) == hashlib.sha256(b"virus" * 1000).hexdigest()
+
+
+def test_isolar_ao_mesmo_tempo_nao_perde_nenhum(casa):
+    from concurrent.futures import ThreadPoolExecutor
+    arquivos = [criar(casa / f"p{i}/igual.exe", f"virus{i}") for i in range(24)]
+    with ThreadPoolExecutor(8) as varios:
+        list(varios.map(q.isolar, arquivos))
+    assert sorted(i["origem"] for i in q.listar()) == sorted(map(str, arquivos))

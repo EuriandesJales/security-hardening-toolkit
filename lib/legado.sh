@@ -73,7 +73,7 @@ legado_substituir() {
             continue
         fi
         case "$caminho" in
-            */.bashrc|*/.zshrc) _tirar_atalhos "$caminho"; feito "Atalhos antigos retirados de $caminho"; continue ;;
+            */.bashrc|*/.zshrc) copia_de_seguranca "${caminho#"${SHT_RAIZ:-}"}" >/dev/null; _tirar_atalhos "$caminho"; feito "Atalhos antigos retirados de $caminho"; continue ;;
             /etc/systemd/system/*) systemctl disable --now "$(basename "$caminho")" &>/dev/null || true; mudou=1 ;;
         esac
         copia_de_seguranca "$caminho" >/dev/null

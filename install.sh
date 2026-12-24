@@ -2,6 +2,7 @@
 # Security Hardening Toolkit: segurança mínima, de fácil acesso, para Linux.
 # Leia antes de rodar, e comece por:  ./install.sh --dry-run
 set -euo pipefail
+umask 022   # com uma máscara mais fechada, os programas e a configuração ficariam ilegíveis
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 for _lib in saida acoes sistema pacotes etckeeper legado modulos; do

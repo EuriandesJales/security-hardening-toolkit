@@ -3,28 +3,50 @@
 MODULO_DESCRICAO="Firewall UFW: bloqueia o que vem de fora e libera o que sai"
 MODULO_PADRAO=ligado
 
-# Regra de liberação que a pessoa já criou para esta porta, se houver.
-_regra_existente() {
-    local porta="$1" nome='-'
+# Como as regras que a pessoa já tem tratam a entrada nesta porta tcp:
+# livre, bloqueada, restrita (só alguns endereços ou interfaces) ou nenhuma.
+_situacao_da_porta() {
+    local porta="$1" nome='-' linha situacao=nenhuma
     [[ "$porta" == 22 ]] && nome='ssh|SSH|OpenSSH'
-    LC_ALL=C ufw show added 2>/dev/null \
-        | grep -E '^ufw (route )?(allow|limit) ' \
-        | grep -E "( port | |,)($porta|$nome)(/tcp|,| |\$)" | head -1
+    while read -r linha; do
+        linha="${linha%% comment *}"
+        [[ "$linha" =~ ^ufw\ (allow|limit|deny|reject)\ (in\ )?(.*)$ ]] || continue
+        local verbo="${BASH_REMATCH[1]}" resto="${BASH_REMATCH[3]}"
+        [[ "$resto" != out\ * && "$resto" != *" proto udp"* ]] || continue
+        # "22", "22/tcp", "22,80/tcp", "OpenSSH", ou "... port 22 ..."
+        grep -qE "(^|port |,)($porta|$nome)(/tcp|,| |\$)" <<<"$resto" || continue
+        if [[ "$resto" != *" "* ]] || grep -qE '^(from any )?to any port [^ ]+( proto tcp)?$' <<<"$resto"; then
+            case "$verbo" in allow|limit) echo livre ;; *) echo bloqueada ;; esac
+            return 0
+        fi
+        case "$verbo" in allow|limit) situacao=restrita ;; esac
+    done < <(LC_ALL=C ufw show added 2>/dev/null)
+    echo "$situacao"
+}
+
+# Põe a regra antes das outras. O UFW 0.35, do Fedora, não tem "prepend", e "insert" exige uma regra já criada.
+_ufw_primeiro() {
+    executar ufw prepend "$@" 2>/dev/null || executar ufw insert 1 "$@" 2>/dev/null || executar ufw "$@"
 }
 
 _liberar_ssh() {
-    local porta="$1" regra ip porta_atual
-    regra=$(_regra_existente "$porta") || true
-    if [[ -z "$regra" ]]; then
-        executar ufw limit "$porta/tcp" comment 'SSH'
-        feito "SSH liberado na porta $porta, com limite de tentativas."
-        return 0
-    fi
-    log "A porta $porta do SSH já tem uma regra sua; mantida como está."
-    # Regra só para alguns endereços: garante que a conexão atual não caia.
+    local porta="$1" situacao ip porta_atual
+    situacao=$(_situacao_da_porta "$porta")
+    case "$situacao" in
+        nenhuma)
+            executar ufw limit "$porta/tcp" comment 'SSH'
+            feito "SSH liberado na porta $porta, com limite de tentativas."
+            return 0 ;;
+        livre)
+            log "A porta $porta do SSH já tem uma regra sua; mantida como está."
+            return 0 ;;
+        bloqueada) aviso "Você bloqueou a porta $porta, do SSH; ela continua bloqueada." ;;
+        restrita)  log "A porta $porta do SSH só aceita quem você escolheu; mantida assim." ;;
+    esac
+    # A conexão desta instalação não pode cair.
     read -r ip _ _ porta_atual <<<"${SHT_SSH_CONNECTION:-}" || true
-    if [[ "$regra" == *" from "* && "${porta_atual:-}" == "$porta" ]]; then
-        executar ufw limit from "$ip" to any port "$porta" proto tcp comment 'SSH desta instalação'
+    if [[ "${porta_atual:-}" == "$porta" ]]; then
+        _ufw_primeiro limit from "$ip" to any port "$porta" proto tcp comment 'SSH desta instalação'
     fi
 }
 

@@ -23,7 +23,7 @@ instalar_codigo_secops() {
     gravar_arquivo /usr/local/bin/secops 0755 <"$_RAIZ_PROJETO/arquivos/bin/secops"
     gravar_arquivo /usr/local/sbin/secops-admin 0755 <"$_RAIZ_PROJETO/arquivos/bin/secops-admin"
     gravar_arquivo /etc/secops/secops.json <<FIM
-{"usuario": "$(_usuario_json "$USUARIO_ALVO")", "uid": $USUARIO_UID, "gid": $(id -g "$USUARIO_ALVO"), "home": "$(_usuario_json "$USUARIO_HOME")"}
+{"usuario": "$(_usuario_json "$USUARIO_ALVO")", "uid": $USUARIO_UID, "gid": $(id -g "$USUARIO_ALVO"), "home": "$(_usuario_json "$USUARIO_HOME")", "familia": "$FAMILIA"}
 FIM
     SECOPS_MUDOU=$((SECOPS_MUDOU | ARQUIVO_MUDOU))
     gravar_arquivo /etc/tmpfiles.d/secops.conf <<<'d /run/secops 0755 root root -'

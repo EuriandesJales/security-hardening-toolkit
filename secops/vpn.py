@@ -14,6 +14,7 @@ from pathlib import Path
 from .comum import ETC, RUN, VAR, agora, emitir, gravar_json, gravar_para_usuario, ler_json, rodar
 
 INTERFACE = "secops0"
+INTERFACE_OPENVPN = "secops1"
 PERFIS = ETC / "vpn"                      # só root: contém chaves
 INDICE = VAR / "vpn.json"                 # para a tela, sem segredos
 ESTADO = RUN / "vpn.json"
@@ -28,13 +29,17 @@ _NOME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._#-]{0,63}")
 _SERVIDOR = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})")
 
 _OVPN_SIMPLES = {
-    "client", "tls-client", "pull", "nobind", "persist-key", "persist-tun", "remote-random", "resolv-retry",
+    "client", "tls-client", "pull", "nobind", "persist-key", "remote-random", "resolv-retry",
     "cipher", "data-ciphers", "data-ciphers-fallback", "ncp-ciphers", "auth", "tun-mtu", "mssfix", "reneg-sec",
     "remote-cert-tls", "key-direction", "tls-cipher", "tls-ciphersuites", "tls-version-min",
-    "server-poll-timeout", "verify-x509-name", "explicit-exit-notify", "ping", "ping-restart", "ping-exit",
-    "keepalive", "fast-io", "sndbuf", "rcvbuf", "auth-nocache",
+    "server-poll-timeout", "verify-x509-name", "explicit-exit-notify", "fast-io", "sndbuf", "rcvbuf", "auth-nocache",
 }
 _OVPN_BLOCOS = {"ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2"}
+# O OpenVPN lê linhas em pedaços de 255 caracteres. Numa linha maior, o resto viraria outra instrução,
+# que este filtro não teria visto.
+_OVPN_LINHA_MAX = 200
+_PEM_MARCA = re.compile(r"-----(BEGIN|END) [A-Za-z0-9 ]{1,60}-----")
+_PEM_LINHA = re.compile(r"[A-Za-z0-9+/=]{1,128}")
 
 
 class ErroVPN(Exception):
@@ -135,26 +140,44 @@ def montar_wireguard(dados, ipv6=True):
     return "\n".join(linhas)
 
 
+def _limpar_bloco(nome, linhas):
+    """Só certificados e chaves, em linhas curtas. O texto explicativo em volta é descartado."""
+    saida, dentro = [], False
+    for linha in linhas:
+        marca = _PEM_MARCA.fullmatch(linha)
+        if marca:
+            dentro = marca[1] == "BEGIN"
+        elif not dentro or not linha:
+            continue
+        elif not _PEM_LINHA.fullmatch(linha):
+            raise ErroVPN(f"O arquivo tem um certificado ou chave inválida em <{nome}>.")
+        saida.append(linha)
+    if dentro or not saida:
+        raise ErroVPN(f"O arquivo tem um certificado ou chave incompleta em <{nome}>.")
+    return saida
+
+
 def ler_openvpn(texto):
     """Devolve (texto limpo, servidor, porta, protocolo). O que não está na lista é descartado."""
-    saida, remotos, protocolo, bloco, pede_senha = [], [], "udp", None, False
+    saida, remotos, protocolo, bloco, conteudo, pede_senha = [], [], "udp", None, [], False
     for linha in texto.splitlines():
         linha = linha.strip()
         if bloco:
             if linha == f"</{bloco}>":
-                saida.append(linha)
+                saida += [f"<{bloco}>", *_limpar_bloco(bloco, conteudo), linha]
                 bloco = None
-            elif not linha.startswith("<"):
-                saida.append(linha)
+            else:
+                conteudo.append(linha)
             continue
         if not linha or linha[0] in "#;":
             continue
+        if len(linha) > _OVPN_LINHA_MAX:
+            raise ErroVPN("O arquivo tem uma linha longa demais.")
         if linha.startswith("<"):
             nome = linha.strip("<>")
             if nome not in _OVPN_BLOCOS:
                 raise ErroVPN(f"O arquivo tem um bloco que não aceito: {nome[:30]}.")
-            bloco = nome
-            saida.append(linha)
+            bloco, conteudo = nome, []
             continue
         partes = linha.split()
         diretiva = partes[0].lstrip("-")
@@ -169,14 +192,16 @@ def ler_openvpn(texto):
             saida.append(linha)
         elif diretiva == "auth-user-pass":
             pede_senha = True
-        elif diretiva in _OVPN_SIMPLES and re.fullmatch(r"[\w .:=+/'\"-]*", " ".join(partes[1:])):
+        elif diretiva in _OVPN_SIMPLES and re.fullmatch(r"[\w .:=+/'\"-]*", " ".join(partes[1:]), re.A):
             saida.append(" ".join([diretiva] + partes[1:]))
     if bloco:
         raise ErroVPN("O arquivo está incompleto.")
     if not remotos:
         raise ErroVPN("Este arquivo não parece ser do OpenVPN: falta o servidor.")
     saida += ["dev secops1", "dev-type tun", "script-security 1", "redirect-gateway def1 ipv6",
-              "ifconfig-ipv6 fd5e:c095::2/64 fd5e:c095::1", "block-ipv6"]
+              "ifconfig-ipv6 fd5e:c095::2/64 fd5e:c095::1", "block-ipv6",
+              # Se o servidor sumir, sai de vez: o túnel se desfaz e a internet volta, em vez de ficar presa nele.
+              "ping 15", "ping-exit 120", 'pull-filter ignore "ping-restart"', 'pull-filter ignore "ping-exit"']
     if pede_senha:
         saida.append(f"auth-user-pass {CREDENCIAL}")
     return "\n".join(saida) + "\n", remotos[0][0], remotos[0][1], protocolo
@@ -385,7 +410,9 @@ def vigiar():
         sinal = _ultimo_sinal() if existe else None
         viva = sinal is not None and sinal < SEM_RESPOSTA
     else:
-        existe = viva = rodar(["systemctl", "is-active", "--quiet", SERVICO_OPENVPN]).returncode == 0
+        existe = rodar(["systemctl", "is-active", "--quiet", SERVICO_OPENVPN]).returncode == 0
+        # Ativo e sem interface: está tentando reconectar.
+        viva = existe and Path(f"/sys/class/net/{INTERFACE_OPENVPN}").exists()
     _falhas = 0 if viva else _falhas + 1
     # Três vezes seguidas: dá tempo de voltar depois de suspender o computador.
     if viva or (existe and _falhas < 3):

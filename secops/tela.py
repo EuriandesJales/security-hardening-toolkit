@@ -208,24 +208,26 @@ class Portas(Aba):
                 self.admin("porta-abrir", respostas[0] if "/" in respostas[0] else f"{respostas[0]}/tcp")
         self.app.push_screen(Formulario("Qual porta abrir para a rede?", [("8080/tcp", "", False)]), feito)
 
-    def action_bloquear(self):
+    def _mudar_firewall(self, acao, pergunta):
+        """O SSH pede duas confirmações: errar aqui tranca a pessoa para fora."""
         alvo = self._alvo()
-        if not alvo:
-            return
         if self.atual["programa"].startswith("sshd") or self.atual["servico"] in ("ssh.service", "sshd.service"):
-            texto = f"{alvo} é a porta do SSH.\n\nSe você acessa este computador de longe, vai perder o acesso. Bloquear mesmo assim?"
+            texto = f"{alvo} é a porta do SSH.\n\nSe você acessa este computador de longe, vai perder o acesso. Continuar mesmo assim?"
             segunda = "Última confirmação: você está na frente deste computador?"
             self.app.perguntar(texto, lambda: self.app.perguntar(
-                segunda, lambda: self.admin("porta-bloquear", alvo, "--mesmo-sendo-ssh")))
+                segunda, lambda: self.admin(acao, alvo, "--mesmo-sendo-ssh")))
         else:
-            self.app.perguntar(f"Bloquear a porta {alvo} para quem está fora?\n\nO programa continua aberto e funcionando "
-                               "neste computador.", lambda: self.admin("porta-bloquear", alvo))
+            self.app.perguntar(pergunta, lambda: self.admin(acao, alvo))
+
+    def action_bloquear(self):
+        if self._alvo():
+            self._mudar_firewall("porta-bloquear", f"Bloquear a porta {self._alvo()} para quem está fora?\n\nO programa "
+                                 "continua aberto e funcionando neste computador.")
 
     def action_padrao(self):
         if self._alvo():
-            alvo = self._alvo()
-            self.app.perguntar(f"Apagar as regras da porta {alvo}?\n\nVale então o padrão: bloquear o que vem de fora.",
-                               lambda: self.admin("porta-padrao", alvo))
+            self._mudar_firewall("porta-padrao", f"Apagar as regras da porta {self._alvo()}?\n\nVale então o padrão: "
+                                 "bloquear o que vem de fora.")
 
     def action_detalhes(self):
         p = self.atual
@@ -342,13 +344,13 @@ class Quarentena(Aba):
         if self._e("achado"):
             caminho = self.atual["caminho"]
             self.app.perguntar(f"Tirar da lista e deixar o arquivo onde está?\n\n{caminho}", lambda: self._tentar(
-                lambda: quarentena.esquecer_achado(caminho), "Retirado da lista. O arquivo continua lá."))
+                lambda: quarentena.ignorar(caminho), "Retirado da lista. O arquivo continua lá."))
 
     def action_restaurar(self):
         if self._e("isolado"):
             nome = self.atual["nome"]
             self.app.perguntar(f"Devolver {nome} ao lugar de origem?\n\nSó faça isso se tiver certeza de que foi engano "
-                               "do antivírus.", lambda: self._tentar(lambda: quarentena.restaurar(nome), "Restaurado."))
+                               "do antivírus. Ele não será mais acusado enquanto não mudar.", lambda: self._tentar(lambda: quarentena.restaurar(nome), "Restaurado."))
 
     def action_apagar(self):
         if self._e("isolado"):
@@ -606,15 +608,24 @@ class Secops(App):
         """Sai da tela, pede a senha pelo sudo, mostra o resultado e volta."""
         with self.suspend():
             print(f"\nsecops: {argumentos[0].replace('-', ' ')} precisa da senha de administrador.\n", flush=True)
-            opcoes = {"input": entrada, "text": True} if entrada is not None else {}
+            respostas = []
             try:
-                codigo = subprocess.run(["sudo", ADMIN, *argumentos], check=False, **opcoes).returncode
+                # A senha é pedida no terminal, à parte. A resposta aparece aqui e depois na tela.
+                with subprocess.Popen(["sudo", ADMIN, *argumentos], text=True, stdout=subprocess.PIPE,
+                                      stdin=None if entrada is None else subprocess.PIPE) as processo:
+                    if entrada is not None:
+                        processo.stdin.write(entrada)
+                        processo.stdin.close()
+                    for linha in processo.stdout:
+                        print(linha, end="", flush=True)
+                        respostas.append(linha.strip())
+                codigo = processo.returncode
                 if codigo:
                     input("\nNão deu certo. Enter volta para a tela. ")
             except (KeyboardInterrupt, EOFError, OSError):
                 codigo = 1
         if not codigo:
-            self.notify("Feito.")
+            self.notify("\n".join(respostas) or "Feito.", timeout=12 if len(respostas) > 1 else 5)
         return codigo == 0
 
 
