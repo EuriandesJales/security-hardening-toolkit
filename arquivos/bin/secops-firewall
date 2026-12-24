@@ -1,0 +1,42 @@
+#!/bin/sh
+# Gerado pelo security-hardening-toolkit
+# Com o iptables antigo, comum no openSUSE, o UFW às vezes falha ao ligar o computador
+# e deixa o firewall pela metade. Este programa confere as regras e recarrega se faltar algo.
+raiz="${SHT_RAIZ:-}"
+grep -qi '^ENABLED=yes' "$raiz/etc/ufw/ufw.conf" || exit 0
+
+inteiro() {
+    if systemctl is-failed --quiet ufw.service; then return 1; fi
+    iptables -w 10 -S ufw-user-input >/dev/null 2>&1 || return 1
+    [ -e "$raiz/proc/net/if_inet6" ] || return 0
+    grep -qi '^IPV6=yes' "$raiz/etc/default/ufw" || return 0
+    ip6tables -w 10 -S ufw6-user-input >/dev/null 2>&1
+}
+
+# Uma tentativa pela metade deixa cadeias soltas, e com elas o UFW falha de novo, sempre.
+# Tira só as dele: as do Docker e das máquinas virtuais ficam.
+limpar() {
+    for programa in iptables ip6tables; do
+        "$programa" -w 10 -S 2>/dev/null | grep -E '^-A (INPUT|FORWARD|OUTPUT) -j ufw6?-' | while read -r _ regra; do
+            # shellcheck disable=SC2086  # a regra são várias palavras
+            "$programa" -w 10 -D $regra
+        done
+        cadeias=$("$programa" -w 10 -S 2>/dev/null | sed -n 's/^-N \(ufw6*-.*\)/\1/p')
+        for cadeia in $cadeias; do "$programa" -w 10 -F "$cadeia"; done
+        for cadeia in $cadeias; do "$programa" -w 10 -X "$cadeia"; done
+    done
+}
+
+# Não use "ufw reload" aqui: ele desativa e ativa, e uma falha no meio deixa o firewall desligado de vez.
+ufw_init=$(systemctl show ufw.service --property=ExecStart | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
+for _ in 1 2 3 4 5; do
+    if inteiro; then exit 0; fi
+    echo "O firewall ligou incompleto; recarregando."
+    limpar
+    # Com as regras no lugar, ligar o serviço só atualiza o estado dele.
+    if "$ufw_init" start; then systemctl start ufw.service; fi
+    sleep 1
+done
+if inteiro; then exit 0; fi
+echo "O firewall continua incompleto. Tente: sudo ufw enable" >&2
+exit 1

@@ -28,6 +28,24 @@ _liberar_ssh() {
     fi
 }
 
+# Sem isto, o UFW pode ligar pela metade depois de reiniciar. Com o iptables antigo, ele tropeça
+# na trava do próprio comando anterior enquanto os módulos do kernel ainda carregam.
+_garantir_no_boot() {
+    local modulo lista=''
+    if iptables --version 2>/dev/null | grep legacy >/dev/null; then
+        for modulo in ip_tables iptable_filter ip6_tables ip6table_filter; do
+            if modinfo "$modulo" &>/dev/null; then lista+="$modulo"$'\n'; fi
+        done
+    fi
+    if [[ -n "$lista" ]]; then
+        gravar_arquivo /etc/modules-load.d/secops-ufw.conf <<<"# Gerado pelo security-hardening-toolkit"$'\n'"${lista%$'\n'}"
+    fi
+    gravar_arquivo /usr/local/sbin/secops-firewall 0755 <"$_RAIZ_PROJETO/arquivos/bin/secops-firewall"
+    gravar_arquivo /etc/systemd/system/secops-firewall.service <"$_RAIZ_PROJETO/arquivos/systemd/secops-firewall.service"
+    executar systemctl daemon-reload
+    executar systemctl enable secops-firewall.service
+}
+
 _devolver_firewalld() {
     aviso "O UFW não ligou. Voltando ao firewalld."
     executar systemctl unmask firewalld || true
@@ -86,6 +104,7 @@ instalar_modulo() {
     executar ufw --force enable
     executar systemctl enable --now ufw
     ((tinha_firewalld)) && trap - EXIT
+    _garantir_no_boot
 
     if _unidade_em_uso nftables.service; then
         aviso "O serviço nftables está habilitado e pode apagar as regras do UFW ao iniciar. Se você não o usa: sudo systemctl disable nftables"

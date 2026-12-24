@@ -1,0 +1,11 @@
+# Gerado pelo security-hardening-toolkit
+[Unit]
+Description=secops: confere se o firewall ligou inteiro
+After=ufw.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/secops-firewall
+
+[Install]
+WantedBy=multi-user.target

@@ -145,3 +145,28 @@ F
     rodar
     grep -q gufw "$CHAMADAS"
 }
+
+@test "o firewall é conferido a cada boot" {
+    rodar
+    [ -x "$SHT_RAIZ/usr/local/sbin/secops-firewall" ]
+    grep -q '^After=ufw.service' "$SHT_RAIZ/etc/systemd/system/secops-firewall.service"
+    grep -q 'systemctl enable secops-firewall.service' "$CHAMADAS"
+}
+
+@test "iptables antigo: os módulos do kernel são carregados antes do UFW" {
+    falso iptables 0 'iptables v1.8.13 (legacy)'
+    falso modinfo
+    rodar
+    grep -qx ip6table_filter "$SHT_RAIZ/etc/modules-load.d/secops-ufw.conf"
+    grep -qx iptable_filter "$SHT_RAIZ/etc/modules-load.d/secops-ufw.conf"
+}
+
+@test "iptables sobre nftables, ou kernel sem esses módulos: nada a carregar" {
+    falso iptables 0 'iptables v1.8.11 (nf_tables)'; falso modinfo
+    rodar
+    [ ! -e "$SHT_RAIZ/etc/modules-load.d/secops-ufw.conf" ]
+    falso iptables 0 'iptables v1.8.13 (legacy)'; falso modinfo 1
+    rodar
+    [ "$status" -eq 0 ]
+    [ ! -e "$SHT_RAIZ/etc/modules-load.d/secops-ufw.conf" ]
+}

@@ -125,6 +125,8 @@ sudo git -C /etc diff sht-estado-inicial
 ```bash
 sudo ufw disable
 sudo systemctl disable --now ufw
+sudo systemctl disable secops-firewall
+sudo rm -f /etc/systemd/system/secops-firewall.service /usr/local/sbin/secops-firewall /etc/modules-load.d/secops-ufw.conf
 ```
 
 **Fedora e openSUSE:** para trazer o firewalld de volta. Se o seu SSH usa outra porta que não
@@ -168,7 +170,7 @@ sudo systemctl restart systemd-resolved
 ```bash
 sudo systemctl disable --now secops-coletor secops-avisos secops-vpn
 for t in /etc/systemd/system/secops-scan-*.timer; do sudo systemctl disable --now "$(basename "$t")"; done
-sudo rm -r /etc/systemd/system/secops-* /etc/tmpfiles.d/secops.conf /etc/systemd/journald.conf.d/10-secops.conf
+sudo rm -r /etc/systemd/system/secops-{coletor,avisos,vpn,scan}* /etc/tmpfiles.d/secops.conf /etc/systemd/journald.conf.d/10-secops.conf
 sudo rm -r /opt/secops /usr/local/bin/secops /usr/local/sbin/secops-admin
 sudo systemctl daemon-reload
 ```
