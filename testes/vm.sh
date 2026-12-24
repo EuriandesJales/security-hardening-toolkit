@@ -13,7 +13,7 @@ if [[ "${1:-}" == --baixar ]]; then so_baixar=1; shift; fi
 nome="${1:-}"
 case "$nome" in
     debian)   pasta=https://cloud.debian.org/images/cloud/trixie/latest
-              imagem=debian-13-genericcloud-amd64.qcow2 somas=SHA512SUMS ;;
+              imagem=debian-13-generic-amd64.qcow2 somas=SHA512SUMS ;;
     fedora)   pasta=https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images
               imagem=Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2 somas=Fedora-Cloud-45-1.4-x86_64-CHECKSUM ;;
     arch)     pasta=https://geo.mirror.pkgbuild.com/images/latest
@@ -194,7 +194,7 @@ v_boot() {
 }
 v_fail2ban() { sudo fail2ban-client status sshd; }
 v_kernel()   { [[ "$(sudo sysctl -n kernel.kptr_restrict)" == 2 ]]; }
-v_dns()      { resolvectl status; resolvectl status | grep '9\.9\.9\.9' && getent ahosts kernel.org; }
+v_dns()      { resolvectl dns; resolvectl dns | grep '9\.9\.9\.9' && getent ahosts kernel.org; }
 }
 
 # shellcheck source=testes/vm-verificar.sh
@@ -278,7 +278,7 @@ reiniciar
 # shellcheck disable=SC2317  # enviada pela função remoto
 v_desfeito() {
     ! sudo ufw status | grep 'Status: active' || return 1
-    ! resolvectl status | grep '9\.9\.9\.9' || return 1
+    ! resolvectl dns | grep '9\.9\.9\.9' || return 1
     getent ahosts kernel.org
 }
 conferir "desfeito: SSH responde, UFW desligado, DNS de antes" remoto v_desfeito

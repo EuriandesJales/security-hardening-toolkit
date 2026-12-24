@@ -37,7 +37,7 @@ _dns_proprio() {
     while IFS=: read -r uuid tipo; do
         case "$tipo" in ''|vpn|wireguard|tun|loopback|bridge) continue ;; esac
         if nmcli -g ipv4.dns,ipv6.dns connection show "$uuid" 2>/dev/null | grep '[0-9a-f]' >/dev/null; then
-            echo "você já escolheu um DNS nas configurações de rede"
+            echo "você já escolheu um DNS nas configurações de rede. Para usar o Quad9, apague-o lá e rode: ./install.sh --so dns"
             return 0
         fi
     done < <(nmcli -t -f UUID,TYPE connection show --active 2>/dev/null)

@@ -218,3 +218,8 @@ def test_openvpn_preso_reconectando_conta_como_queda(emitidos, monkeypatch):
     vpn.vigiar()
     vpn.vigiar()
     assert len(emitidos) == 1 and "caiu" in emitidos[0][0]
+
+
+def test_openvpn_registra_o_dns_enviado_pelo_servidor():
+    """Sem 'verb 3', o log não traz o DNS da VPN, e as consultas ficariam fora do túnel."""
+    assert "verb 3" in vpn.ler_openvpn(OVPN + "verb 0\n")[0].splitlines()

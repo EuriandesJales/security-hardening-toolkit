@@ -36,7 +36,7 @@ def estado_geral():
         lsm = Path("/sys/kernel/security/lsm").read_text(encoding="utf-8")
     except OSError:
         pass
-    dns = rodar(["resolvectl", "dns"]).stdout + rodar(["resolvectl", "status", "--no-pager"]).stdout
+    dns = rodar(["resolvectl", "dns"]).stdout      # o "status" mostraria também os de reserva, que não estão em uso
     return {
         "quando": agora(),
         "firewall": "Status: active" in rodar(["ufw", "status"]).stdout,

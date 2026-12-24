@@ -198,7 +198,7 @@ def ler_openvpn(texto):
         raise ErroVPN("O arquivo está incompleto.")
     if not remotos:
         raise ErroVPN("Este arquivo não parece ser do OpenVPN: falta o servidor.")
-    saida += ["dev secops1", "dev-type tun", "script-security 1", "redirect-gateway def1 ipv6",
+    saida += ["dev secops1", "dev-type tun", "verb 3", "script-security 1", "redirect-gateway def1 ipv6",
               "ifconfig-ipv6 fd5e:c095::2/64 fd5e:c095::1", "block-ipv6",
               # Se o servidor sumir, sai de vez: o túnel se desfaz e a internet volta, em vez de ficar presa nele.
               "ping 15", "ping-exit 120", 'pull-filter ignore "ping-restart"', 'pull-filter ignore "ping-exit"']

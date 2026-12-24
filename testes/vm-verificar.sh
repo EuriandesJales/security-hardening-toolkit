@@ -72,7 +72,10 @@ v_antivirus() {
     grep ':/home/teste/Downloads/teste.com:' ~/.clamtk/restore
     grep 'Antivírus encontrou algo' ~/.local/state/secops/avisos.jsonl
     PYTHONPATH=/opt/secops python3 -c 'from secops import quarentena; print(quarentena.restaurar("teste.com"))'
-    [[ -f ~/Downloads/teste.com ]]; rm ~/Downloads/teste.com
+    # Restaurado pela pessoa: a próxima verificação não pode levá-lo de novo.
+    sudo /usr/local/sbin/secops-admin scan-rodar downloads; sleep 5
+    for ((i = 0; i < 60; i++)); do grep -q '"situacao": "rodando"' ~/.local/state/secops/scans/downloads.json || break; sleep 2; done
+    [[ -f ~/Downloads/teste.com ]]; rm ~/Downloads/teste.com ~/.local/state/secops/confiaveis.json
 }
 
 v_pendrive() {
@@ -175,6 +178,8 @@ v_openvpn() {
       echo '<ca>'; cat cert; echo '</ca>'; echo '<cert>'; cat cert; echo '</cert>'; echo '<key>'; cat chave; echo '</key>'
     } | sudo /usr/local/sbin/secops-admin vpn-importar DE-9
     sudo /usr/local/sbin/secops-admin vpn-conectar DE-9
+    # O OpenVPN supõe um servidor além do roteador e cria uma rota por ali; este está na própria máquina.
+    sudo ip route del 10.96.0.1 || true
     ip route get 1.1.1.1 | grep 'dev secops1'
     ping -c 2 -W 2 10.97.0.1
     resolvectl dns | grep '10\.97\.0\.1'
