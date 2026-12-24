@@ -5,7 +5,7 @@ familia_atualizar()  { _apt update -qq; }
 familia_disponivel() { apt-cache show "$1" 2>/dev/null | grep '^Package:' >/dev/null; }
 familia_instalado()  { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep ' installed$' >/dev/null; }
 familia_instalar() {
-    # O etckeeper recomenda o cron, que recomenda um servidor de e-mail (exim4).
-    if [[ "$*" == etckeeper ]]; then set -- --no-install-recommends "$@"; fi
+    # Estes recomendam, direta ou indiretamente, um servidor de e-mail (exim4 ou postfix).
+    case "$*" in etckeeper|rkhunter|chkrootkit) set -- --no-install-recommends "$@" ;; esac
     _apt install -y "$@"
 }

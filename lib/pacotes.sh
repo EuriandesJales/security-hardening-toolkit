@@ -26,13 +26,27 @@ nome_pacote() {
         python-systemd:arch)           echo python-systemd ;;
         python-systemd:opensuse)       echo python313-systemd ;;
         python-systemd:*)              echo python3-systemd ;;
+        python:arch)                   echo python ;;
+        python:*)                      echo python3 ;;
+        python-venv:debian)            echo python3-venv ;;
+        textual:arch)                  echo python-textual ;;
+        textual:opensuse)              echo python313-textual ;;
+        textual:*)                     echo python3-textual ;;
+        notificacoes:debian)           echo libnotify-bin ;;
+        notificacoes:opensuse)         echo libnotify-tools ;;
+        notificacoes:*)                echo libnotify ;;
+        clamav-atualizacao:debian|clamav-atualizacao:fedora) echo clamav-freshclam ;;
+        ping:debian)                   echo iputils-ping ;;
+        ping:*)                        echo iputils ;;
+        brave:arch)                    echo brave-bin ;;
+        brave:*)                       echo brave-browser ;;
         resolved:arch)                 echo systemd ;;
         resolved:*)                    echo systemd-resolved ;;
         etckeeper-integracao:fedora)   echo etckeeper-dnf ;;
         etckeeper-integracao:opensuse) echo etckeeper-zypp-plugin ;;
         firejail-perfis:debian)        echo firejail-profiles ;;
         apparmor:arch)                 echo apparmor ;;
-        etckeeper-integracao:*|firejail-perfis:*|apparmor:*) return 1 ;;
+        etckeeper-integracao:*|firejail-perfis:*|apparmor:*|python-venv:*|clamav-atualizacao:*) return 1 ;;
         *)                             echo "$1" ;;
     esac
 }
@@ -49,6 +63,7 @@ instalar_pacotes() {
         if familia_instalado "$nome"; then log "$nome já instalado"; continue; fi
         # Na simulação a lista de pacotes pode nem ter sido baixada: não dá para afirmar que falta.
         if ! simulando && ! familia_disponivel "$nome"; then
+            if [[ "$FAMILIA" == arch ]] && familia_instalar_da_comunidade "$nome"; then feito "$nome instalado"; continue; fi
             ((opcional)) || falhar "O pacote '$nome' não está nos repositórios deste sistema."
             aviso "'$nome' não está nos repositórios deste sistema; sigo sem ele."
             continue
@@ -61,4 +76,17 @@ instalar_pacotes() {
             falhar "Não consegui instalar '$nome'."
         fi
     done
+}
+
+# baixar URL DESTINO: só por HTTPS, e só troca o arquivo se o download terminou.
+baixar() {
+    local tmp
+    tmp=$(mktemp)
+    if ! curl --fail --silent --show-error --location --proto '=https' --retry 3 --output "$tmp" "$1" || [[ ! -s "$tmp" ]]; then
+        rm -f "$tmp"
+        erro "Não consegui baixar $1"
+        return 1
+    fi
+    gravar_arquivo "$2" <"$tmp"
+    rm -f "$tmp"
 }
