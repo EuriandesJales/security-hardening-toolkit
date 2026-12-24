@@ -111,3 +111,8 @@ F
     familia_instalar flatpak
     grep -q 'install -y flatpak' "$CHAMADAS"
 }
+
+@test "no Fedora, o fail2ban vem sem o firewalld junto" {
+    carregar_familia fedora; [ "$(nome_pacote fail2ban)" = fail2ban-server ]
+    carregar_familia debian; [ "$(nome_pacote fail2ban)" = fail2ban ]
+}

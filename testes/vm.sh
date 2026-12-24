@@ -184,7 +184,7 @@ remoto() { { declare -f "$1"; echo "$1"; } | na_vm bash -euo pipefail; }
 {
 v_firewall() {
     local regras; regras=$(sudo ufw status); echo "$regras"
-    grep -x 'Status: active' <<<"$regras" && grep -E '^2222/tcp +LIMIT' <<<"$regras" && ! grep -E '^22(/tcp)? ' <<<"$regras"
+    grep -x 'Status: active' <<<"$regras" && grep -E '^2222/tcp +LIMIT' <<<"$regras" && ! grep -E '^(22(/tcp)?|SSH) ' <<<"$regras"
 }
 v_boot() {
     systemctl is-active ufw.service fail2ban.service
@@ -232,6 +232,7 @@ if [[ -z "${SHT_SO:-}" ]]; then
     conferir "instalar de novo não muda nada" remoto v_reinstalar
     case "$nome" in fedora) conferir "Brave com a política do Bitwarden" remoto v_brave ;; esac
     conferir "a tela do secops abre" remoto v_painel
+    conferir "o fail2ban bloqueia de verdade, em IPv4 e IPv6" remoto v_banir
     conferir "abrir, bloquear e regra padrão; SSH pede confirmação" remoto v_admin
     passo "antivírus e verificações agendadas"
     juntos "vírus em Downloads é isolado, avisado e restaurado" v_antivirus "horários e verificações do sistema" v_scans

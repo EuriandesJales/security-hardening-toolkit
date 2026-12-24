@@ -53,7 +53,7 @@ _devolver_firewalld() {
 }
 
 instalar_modulo() {
-    local portas='' porta tinha_firewalld=0
+    local portas='' porta tinha_firewalld=0 ufw_novo=0
 
     # No Arch, atualizar o kernel apaga os módulos do que está em uso, e o firewall não liga.
     if [[ -d "${SHT_RAIZ:-}/usr/lib/modules" && ! -d "${SHT_RAIZ:-}/usr/lib/modules/$(uname -r)" ]]; then
@@ -70,7 +70,12 @@ instalar_modulo() {
         fi
     fi
 
+    familia_instalado ufw || ufw_novo=1
     instalar_pacotes ufw
+    # O pacote do Fedora já vem com a porta 22 aberta e sem limite.
+    if ((ufw_novo)) && LC_ALL=C ufw show added 2>/dev/null | grep -x 'ufw allow SSH' >/dev/null; then
+        executar ufw delete allow SSH
+    fi
     if tem_janelas; then instalar_pacotes --opcional gufw; fi
 
     executar ufw default deny incoming
@@ -99,6 +104,9 @@ instalar_modulo() {
         tinha_firewalld=1
         trap '[[ $? -eq 0 ]] || _devolver_firewalld' EXIT
         executar systemctl disable --now firewalld
+        executar systemctl mask firewalld
+    elif [[ "$FAMILIA" == fedora || "$FAMILIA" == opensuse ]]; then
+        # Outro pacote pode trazer o firewalld depois, já habilitado.
         executar systemctl mask firewalld
     fi
     executar ufw --force enable

@@ -66,3 +66,33 @@ def test_porta_da_conexao_ssh_atual_tambem_conta(comandos, monkeypatch):
     with pytest.raises(SystemExit):
         admin.principal(["porta-bloquear", "2200/tcp"])
     assert comandos == []
+
+
+@pytest.mark.parametrize("sshd, ss", [
+    ("Port 2222\nAddressFamily any\n", ""),                                             # OpenSSH novo
+    ("", 'LISTEN 0 128 0.0.0.0:2222 0.0.0.0:* users:(("sshd",pid=1,fd=3))\n'),          # sshd -T sem resposta
+])
+def test_porta_do_ssh_e_reconhecida_em_qualquer_versao(comandos, monkeypatch, sshd, ss):
+    original = admin.rodar
+    def rodar(comando, **opcoes):
+        if comando[0] in ("sshd", "ss"):
+            return type("R", (), {"returncode": 0, "stdout": {"sshd": sshd, "ss": ss}[comando[0]], "stderr": ""})
+        return original(comando, **opcoes)
+    monkeypatch.setattr(admin, "rodar", rodar)
+    with pytest.raises(SystemExit) as saida:
+        admin.principal(["porta-bloquear", "2222/tcp"])
+    assert saida.value.code == 3 and comandos == []
+
+
+@pytest.mark.parametrize("vazio", [False, True])
+def test_bloquear_funciona_no_ufw_antigo_do_fedora(comandos, monkeypatch, vazio):
+    """O 0.35 não tem 'prepend', e 'insert 1' falha quando ainda não há regras."""
+    original = admin.rodar
+    def rodar(comando, **opcoes):
+        resposta = original(comando, **opcoes)
+        if comando[:2] == ["ufw", "prepend"] or (vazio and comando[:2] == ["ufw", "insert"]):
+            return type("R", (), {"returncode": 1, "stdout": "", "stderr": "ERROR"})
+        return resposta
+    monkeypatch.setattr(admin, "rodar", rodar)
+    admin.principal(["porta-bloquear", "80/tcp"])
+    assert ("ufw deny 80/tcp comment secops" if vazio else "ufw insert 1 deny 80/tcp comment secops") in comandos

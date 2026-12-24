@@ -47,10 +47,10 @@ assert (p.get(8080), p.get(8081)) == ("rede", "local"), p'
 
 v_admin() {
     local rc=0
-    sudo secops-admin porta-abrir 8080/tcp;    sudo ufw status | grep -E '^8080/tcp +ALLOW'
-    sudo secops-admin porta-bloquear 8080/tcp; sudo ufw status | grep -E '^8080/tcp +DENY'
-    sudo secops-admin porta-padrao 8080/tcp;   ! sudo ufw status | grep '^8080' || return 1
-    sudo secops-admin porta-bloquear 2222/tcp || rc=$?
+    sudo /usr/local/sbin/secops-admin porta-abrir 8080/tcp;    sudo ufw status | grep -E '^8080/tcp +ALLOW'
+    sudo /usr/local/sbin/secops-admin porta-bloquear 8080/tcp; sudo ufw status | grep -E '^8080/tcp +DENY'
+    sudo /usr/local/sbin/secops-admin porta-padrao 8080/tcp;   ! sudo ufw status | grep '^8080' || return 1
+    sudo /usr/local/sbin/secops-admin porta-bloquear 2222/tcp || rc=$?
     [[ "$rc" == 3 ]] || { echo "bloquear o SSH devolveu $rc"; return 1; }
     sudo ufw status | grep -E '^2222/tcp +LIMIT'
 }
@@ -64,7 +64,7 @@ v_antivirus() {
     mkdir -p ~/Downloads
     # O EICAR é um texto de teste, inofensivo; em dois pedaços para este arquivo não ser acusado.
     printf '%s%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-' 'ANTIVIRUS-TEST-FILE!$H+H*' >~/Downloads/teste.com
-    sudo secops-admin scan-rodar downloads
+    sudo /usr/local/sbin/secops-admin scan-rodar downloads
     for ((i = 0; i < 60; i++)); do sleep 2; [[ -e ~/Downloads/teste.com ]] || break; done
     sleep 3
     cat ~/.local/state/secops/scans/downloads.json
@@ -93,9 +93,9 @@ v_pendrive() {
 v_scans() {
     local nome i
     for nome in downloads casa integridade suid; do systemctl is-active "secops-scan-$nome.timer"; done
-    sudo secops-admin scan-agendar suid seg 09:30
+    sudo /usr/local/sbin/secops-admin scan-agendar suid seg 09:30
     systemctl cat secops-scan-suid.timer | grep 'OnCalendar=Mon \*-\*-\* 09:30:00'
-    for nome in suid integridade; do sudo secops-admin scan-rodar "$nome"; done
+    for nome in suid integridade; do sudo /usr/local/sbin/secops-admin scan-rodar "$nome"; done
     for nome in suid integridade; do
         for ((i = 0; i < 120; i++)); do
             sleep 2; sudo grep -E '"situacao": "(limpo|achou|incompleto)"' "/var/lib/secops/scans/$nome.json" && break
@@ -103,6 +103,20 @@ v_scans() {
         sudo cat "/var/lib/secops/scans/$nome.json"
         sudo grep -E '"situacao": "(limpo|achou)"' "/var/lib/secops/scans/$nome.json"
     done
+}
+
+# Bane de verdade um endereço de cada tipo e vê se a regra dele fica antes da que libera o SSH.
+v_banir() {
+    local ip primeira
+    for ip in 192.0.2.7 2001:db8::7; do
+        sudo fail2ban-client set sshd banip "$ip"; sleep 3
+        sudo ufw status numbered
+        primeira=$(sudo ufw status numbered | if [[ "$ip" == *:* ]]; then grep '(v6)\|2001'; else grep '^\['; fi | head -1)
+        [[ "$primeira" == *DENY*"$ip"* ]]
+        sudo fail2ban-client set sshd unbanip "$ip"; sleep 3
+        ! sudo ufw status | grep -F "$ip" || return 1
+    done
+    grep 'Endereço bloqueado pelo fail2ban' ~/.local/state/secops/avisos.jsonl
 }
 
 # Servidor WireGuard numa rede separada, dentro da própria máquina.
@@ -119,18 +133,18 @@ v_vpn() {
         ip addr add 10.98.0.1/24 dev wg0; ip link set wg0 up"
     printf '%s\n' '[Interface]' "PrivateKey = $cliente" 'Address = 10.98.0.2/32' 'DNS = 10.98.0.1' 'PostUp = touch /tmp/invadido' \
         '[Peer]' "PublicKey = $(wg pubkey <<<"$servidor")" 'AllowedIPs = 0.0.0.0/0' 'Endpoint = 10.99.0.1:51820' \
-        | sudo secops-admin vpn-importar wg-NL-1
-    sudo secops-admin vpn-conectar wg-NL-1
+        | sudo /usr/local/sbin/secops-admin vpn-importar wg-NL-1
+    sudo /usr/local/sbin/secops-admin vpn-conectar wg-NL-1
     [[ ! -e /tmp/invadido ]]
     ip route get 1.1.1.1 | grep 'dev secops0'
     ip -6 route get 2606:4700::1111 | grep 'dev secops0'
     ping -c 2 -W 2 10.98.0.1
     resolvectl dns | grep '10\.98\.0\.1'; ! resolvectl dns | grep '9\.9\.9\.9' || return 1
-    sudo secops-admin vpn-desligar
+    sudo /usr/local/sbin/secops-admin vpn-desligar
     ! ip route get 1.1.1.1 | grep secops0 || return 1
     resolvectl dns | grep '9\.9\.9\.9'; getent ahosts kernel.org
     # Deixa ligada para o teste da queda.
-    sudo secops-admin vpn-conectar wg-NL-1
+    sudo /usr/local/sbin/secops-admin vpn-conectar wg-NL-1
 }
 v_vpn_corta() { sudo ip netns del vpn; }
 v_vpn_caiu() {

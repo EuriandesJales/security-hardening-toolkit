@@ -33,7 +33,10 @@ def _comando(*comando):
 
 
 def portas_do_ssh():
-    numeros = set(re.findall(r"^port (\d+)$", rodar(["sshd", "-T"]).stdout, re.M))
+    # O OpenSSH novo escreve "Port"; o antigo, "port".
+    numeros = set(re.findall(r"^port (\d+)$", rodar(["sshd", "-T"]).stdout, re.M | re.I))
+    if not numeros:
+        numeros = set(re.findall(r":(\d+)\s+\S+\s+users:\(\(\"sshd", rodar(["ss", "-Hltnp"]).stdout))
     for unidade in ("ssh.socket", "sshd.socket"):
         numeros |= set(re.findall(r":(\d+) \(Stream\)", rodar(["systemctl", "show", unidade, "--property=Listen"]).stdout))
     if os.environ.get("SSH_CONNECTION"):
@@ -60,7 +63,10 @@ def porta_bloquear(alvo, confirmacao=""):
     if alvo.endswith("/tcp") and _porta(alvo).split("/")[0] in portas_do_ssh() and confirmacao != "--mesmo-sendo-ssh":
         sair("Esta é a porta do SSH: bloquear pode impedir seu acesso remoto. Para confirmar, acrescente --mesmo-sendo-ssh", 3)
     _tirar_regras(_porta(alvo))
-    _comando("ufw", "prepend", "deny", alvo, "comment", "secops")
+    # O UFW 0.35, do Fedora, não tem "prepend"; e "insert 1" falha quando ainda não há regras.
+    regra = ["deny", alvo, "comment", "secops"]
+    if all(rodar(["ufw", *posicao, *regra]).returncode != 0 for posicao in (["prepend"], ["insert", "1"])):
+        _comando("ufw", *regra)
     print(f"Porta {alvo} bloqueada para a rede. O programa continua aberto neste computador.")
 
 

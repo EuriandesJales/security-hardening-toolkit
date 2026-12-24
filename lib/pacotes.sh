@@ -22,6 +22,7 @@ nome_pacote() {
     case "$1:$FAMILIA" in
         gnupg:fedora)                  echo gnupg2 ;;
         gnupg:opensuse)                echo gpg2 ;;
+        fail2ban:fedora)               echo fail2ban-server ;;   # o pacote "fail2ban" traz o firewalld
         git:fedora|git:opensuse)       echo git-core ;;
         python-systemd:arch)           echo python-systemd ;;
         python-systemd:opensuse)       echo python313-systemd ;;

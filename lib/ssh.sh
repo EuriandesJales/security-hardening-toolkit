@@ -15,7 +15,7 @@ ssh_ativo() {
 # Portas que o servidor diz usar; se ele não responder, aquelas em que está escutando.
 _portas_do_servidor() {
     local portas
-    portas=$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }') || true
+    portas=$(sshd -T 2>/dev/null | awk 'tolower($1) == "port" { print $2 }') || true
     if [[ -z "$portas" ]]; then
         portas=$(ss -Hltnp 2>/dev/null | grep '"sshd' | awk '{ sub(/.*:/, "", $4); print $4 }') || true
     fi

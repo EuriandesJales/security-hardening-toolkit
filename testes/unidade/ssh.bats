@@ -50,3 +50,34 @@ setup() {
     [ "$status" -eq 0 ]
     [ ! -e "$regra" ]
 }
+
+# Roda o bloqueio do fail2ban como ele faria, com o endereço no lugar de <ip>.
+banir() {
+    run bash -c "$(sed -n '/^actionban/,/^actionunban/p' "$REPO/arquivos/fail2ban/secops-ufw.conf" \
+        | sed '/^actionunban/d; s/^actionban = //' | sed "s/<ip>/$1/g")"
+}
+
+@test "o bloqueio vem antes das outras regras, também no UFW antigo do Fedora" {
+    falso logger
+    falso ufw
+    banir 192.0.2.7
+    grep -q 'ufw prepend deny from 192.0.2.7 to any' "$CHAMADAS"
+
+    # O 0.35 não tem "prepend"; regras de IPv6 só podem entrar depois das de IPv4.
+    cat >"$FALSOS/ufw" <<'F'
+#!/usr/bin/env bash
+echo "ufw $*" >>"$CHAMADAS"
+case "$*" in
+    prepend*) exit 1 ;;
+    "status numbered") printf '%s\n' '[ 1] 22/tcp  LIMIT IN  Anywhere' '[ 2] 80/tcp  ALLOW IN  Anywhere' '[ 3] 22/tcp (v6)  LIMIT IN  Anywhere (v6)' ;;
+    "insert 1 deny from 2001:"*) exit 1 ;;
+esac
+F
+    : >"$CHAMADAS"; banir 192.0.2.7
+    [ "$status" -eq 0 ]
+    grep -q 'ufw insert 1 deny from 192.0.2.7 to any' "$CHAMADAS"
+    : >"$CHAMADAS"; banir 2001:db8::7
+    [ "$status" -eq 0 ]
+    grep -q 'ufw insert 3 deny from 2001:db8::7 to any' "$CHAMADAS"
+    grep -q 'logger -t fail2ban Ban 2001:db8::7' "$CHAMADAS"
+}

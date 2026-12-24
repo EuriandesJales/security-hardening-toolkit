@@ -170,3 +170,30 @@ F
     [ "$status" -eq 0 ]
     [ ! -e "$SHT_RAIZ/etc/modules-load.d/secops-ufw.conf" ]
 }
+
+@test "o firewalld não volta se outro programa o instalar depois" {
+    FAMILIA=fedora rodar
+    grep -q 'systemctl mask firewalld' "$CHAMADAS"
+    : >"$CHAMADAS"
+    FAMILIA=debian rodar
+    run ! grep -q firewalld "$CHAMADAS"
+}
+
+@test "a porta 22 que o pacote do Fedora abre sozinho é fechada" {
+    falso rpm 1; falso dnf 0 ufw
+    REGRAS=$'ufw allow SSH\nufw allow from 224.0.0.251 app mDNS' FAMILIA=fedora ATIVOS=ssh.service rodar
+    [ "$status" -eq 0 ]
+    [ "$(linha 'ufw delete allow SSH')" -lt "$(linha 'ufw --force enable')" ]
+    grep -q 'ufw limit 2222/tcp' "$CHAMADAS"
+}
+
+@test "UFW que já estava instalado: a regra SSH é da pessoa e fica" {
+    REGRAS='ufw allow SSH' FAMILIA=fedora ATIVOS=ssh.service rodar
+    run ! grep -q 'ufw delete' "$CHAMADAS"
+}
+
+@test "OpenSSH novo escreve Port com maiúscula" {
+    falso sshd 0 $'Port 2222\nAddressFamily any\n'; falso ss
+    ATIVOS=ssh.service rodar
+    grep -q 'ufw limit 2222/tcp' "$CHAMADAS"
+}
