@@ -28,3 +28,17 @@ exit ${2:-0}
 FIM
     chmod +x "$FALSOS/$1"
 }
+
+# etckeeper de mentira sobre um git de verdade, em $SHT_RAIZ/etc.
+falso_etckeeper() {
+    cat >"$FALSOS/etckeeper" <<'F'
+#!/usr/bin/env bash
+g() { git -C "$SHT_RAIZ/etc" "$@"; }
+case "$1" in
+    init)    g init -q ;;
+    unclean) [[ -n "$(g status --porcelain)" ]] ;;
+    commit)  [[ -z "${COMMIT_FALHA:-}" ]] || exit 1; g add -A && g commit -q -m "$2" ;;
+esac
+F
+    chmod +x "$FALSOS/etckeeper"
+}
