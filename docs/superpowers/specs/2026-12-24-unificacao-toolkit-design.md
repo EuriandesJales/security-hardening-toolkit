@@ -1,6 +1,6 @@
 # Security Hardening Toolkit: design da unificação
 
-Data: 24/12/2026 · Situação: aguardando aprovação
+Data: 24/12/2026 · Situação: aprovado em 24/12/2026
 
 Marcação usada: **[pedido]** foi decidido pelo dono do projeto; **[minha escolha]** é proposta de quem escreveu e pode ser trocada; **[pendente]** ainda falta confirmar.
 
@@ -37,9 +37,9 @@ Dar segurança mínima, de fácil acesso, a quem usa Linux: um comando instala e
 
 | Arquivo | Destino |
 |---|---|
-| `src/arch.sh`, `src/debian.sh`, `src/security-suite.sh` | absorvidos e removidos |
-| `security-suite-opensuse.sh` | absorvido e removido |
-| `03-host-hardening-secops.sh` | absorvido e removido; ver seção 9 |
+| `src/arch.sh`, `src/debian.sh`, `src/security-suite.sh` | absorvidos; ficam em `legado/` até a etapa 6 |
+| `security-suite-opensuse.sh` | idem |
+| `03-host-hardening-secops.sh` | idem; ver seção 9 |
 | `src/*.log` | removidos; `.gitignore` impede novos. Continuam no histórico do Git, que não será reescrito |
 
 **Defeitos conhecidos que a unificação corrige**
@@ -49,6 +49,7 @@ Dar segurança mínima, de fácil acesso, a quem usa Linux: um comando instala e
 4. O alerta de portas compara com uma lista que nunca é atualizada, não mostra o programa e trata portas temporárias como novidade.
 5. `/usr/local/bin/egrep` substitui um comando do sistema e esconde erros.
 6. `clam-deep` isola arquivos numa pasta que o ClamTk não mostra.
+7. No openSUSE, só o grupo `firejail` pode usar o Firejail. Como o script não inclui o usuário, `sandbox-run` falha e o Firefox abre sem proteção, sem avisar.
 
 ## 4. Formas consideradas
 
@@ -64,7 +65,9 @@ security-hardening-toolkit/
 ├─ lib/             detecção da família, log, simulação, backup, gravação de arquivos
 ├─ familias/        apt.sh  dnf.sh  pacman.sh  zypper.sh
 ├─ modulos/         um arquivo por assunto
+├─ arquivos/        configurações prontas, copiadas para o sistema
 ├─ secops/          TUI, coletor e avisos (Python)
+├─ legado/          scripts antigos, até a etapa 6
 ├─ testes/
 ├─ docs/
 └─ README.md  LICENSE (MIT)  .gitignore
