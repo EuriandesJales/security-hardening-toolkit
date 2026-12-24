@@ -160,7 +160,7 @@ v_vpn_caiu() {
 
 # Servidor OpenVPN numa rede separada. Ao sumir, a internet tem de voltar e o aviso, chegar.
 v_openvpn() {
-    local pasta i; pasta=$(mktemp -d); cd "$pasta"
+    local pasta i; pasta=$(mktemp -d); cd "$pasta" || return 1
     openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=teste -keyout chave -out cert 2>/dev/null
     openssl dhparam -dsaparam -out dh 2048 2>/dev/null
     sudo ip netns add ovpn

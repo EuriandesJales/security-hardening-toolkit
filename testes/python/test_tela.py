@@ -83,15 +83,6 @@ def test_bloquear_so_depois_de_confirmar(app):
     usar(app, roteiro)
 
 
-def test_bloquear_o_ssh_pede_duas_confirmacoes(app):
-    async def roteiro(p):
-        await teclar(p, "b", "tab", "enter")
-        assert app.pedidos == []
-        await teclar(p, "tab", "enter")
-        assert app.pedidos == [("porta-bloquear", "22/tcp", "--mesmo-sendo-ssh", None)]
-    usar(app, roteiro)
-
-
 def test_porta_local_nao_vira_conhecida(app):
     async def roteiro(p):
         await teclar(p, "down", "down", "c")
@@ -173,3 +164,27 @@ def test_mensagem_com_colchetes_no_nome_do_arquivo_nao_quebra(app, casa):
         await p.pause(0.3)
         assert len(quarentena.listar()) == 1 and arquivo.read_text() == "outro"
     usar(app, roteiro)
+
+
+@pytest.mark.parametrize("tecla, acao", [("b", "porta-bloquear"), ("p", "porta-padrao")])
+def test_tirar_a_liberacao_do_ssh_pede_duas_confirmacoes(app, tecla, acao):
+    async def roteiro(p):
+        await teclar(p, tecla, "tab", "enter")
+        assert app.pedidos == []
+        await teclar(p, "tab", "enter")
+        assert app.pedidos == [(acao, "22/tcp", "--mesmo-sendo-ssh", None)]
+    usar(app, roteiro)
+
+
+def test_a_resposta_do_administrador_aparece_na_tela(app, monkeypatch, tmp_path):
+    """Avisos como 'o firewall está desligado' não podem sumir junto com o terminal."""
+    from contextlib import nullcontext
+    sudo = tmp_path / "sudo"
+    sudo.write_text("#!/bin/sh\nshift\necho \"recebi $* e $(cat)\"\n")
+    sudo.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    mensagens = []
+    monkeypatch.setattr(app, "suspend", nullcontext)
+    monkeypatch.setattr(app, "notify", lambda texto, **_: mensagens.append(texto))
+    assert tela.Secops.administrar(app, "vpn-importar", "US-1", entrada="perfil") is True
+    assert mensagens == ["recebi vpn-importar US-1 e perfil"]
