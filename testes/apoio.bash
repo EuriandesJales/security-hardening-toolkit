@@ -19,7 +19,7 @@ preparar() {
 
 # falso NOME [CODIGO] [SAIDA]: comando que registra a chamada, imprime SAIDA e sai com CODIGO.
 falso() {
-    printf '%s' "${3:-}" >"$FALSOS/.$1.saida"
+    printf '%s' "${3:+${3%$'\n'}$'\n'}" >"$FALSOS/.$1.saida"
     cat >"$FALSOS/$1" <<FIM
 #!/usr/bin/env bash
 printf '%s\n' "$1\${*:+ \$*}" >>"\$CHAMADAS"

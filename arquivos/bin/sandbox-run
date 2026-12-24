@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# sandbox-run — executa um programa não confiável em Firejail restrito.
+#   • sem rede por padrão (--net=none); --net libera a rede do host;
+#     --net-iface IFACE usa netns + netfilter do Firejail sobre essa interface
+#   • HOME vazio (--private) ou só o próprio binário (se estiver no HOME)
+#   • janelas só por Wayland; sem ele, servem só programas de terminal.
+#     O X11 nunca é liberado: nele um programa consegue espionar os outros.
+set -euo pipefail
+
+net_mode=none; iface=""
+usage() { echo "uso: sandbox-run [--net | --net-iface IFACE] <programa> [args...]"; exit "${1:-2}"; }
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --net)       net_mode=host; shift ;;
+        --net-iface) net_mode=iface; iface="${2:-}"; [[ -n "$iface" ]] || usage; shift 2 ;;
+        -h|--help)   usage 0 ;;
+        --)          shift; break ;;
+        -*)          echo "opção desconhecida: $1" >&2; usage ;;
+        *)           break ;;
+    esac
+done
+[[ $# -ge 1 ]] || usage
+
+: "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
+sock="${WAYLAND_DISPLAY:-}"
+[[ -z "$sock" || "$sock" == /* ]] || sock="${XDG_RUNTIME_DIR}/${sock}"
+if [[ -z "$sock" || ! -S "$sock" ]]; then
+    echo "Sem Wayland nesta sessão: programas com janela não vão abrir; os de terminal funcionam." >&2
+fi
+# O command -v acha o arquivo mesmo sem permissão de uso, por isso o -x.
+[[ -x "$(command -v firejail)" ]] || {
+    echo "Não consigo usar o Firejail. Se ele acabou de ser instalado, saia da sessão e entre de novo." >&2
+    exit 126
+}
+
+opts=(--quiet --profile=/etc/firejail/secops-untrusted.profile
+      --env=GDK_BACKEND=wayland --env=QT_QPA_PLATFORM=wayland
+      --env=SDL_VIDEODRIVER=wayland --env=MOZ_ENABLE_WAYLAND=1
+      --env=ELECTRON_OZONE_PLATFORM_HINT=wayland --env=DISPLAY=)
+case "$net_mode" in
+    none)  opts+=(--net=none) ;;
+    iface) opts+=(--net="$iface" --netfilter) ;;
+    host)  : ;;
+esac
+
+target="$(command -v -- "$1" || true)"
+[[ -n "$target" ]] || { echo "programa não encontrado: $1" >&2; exit 127; }
+target="$(readlink -f -- "$target")"
+shift
+if [[ "$target" == "$HOME"/* ]]; then
+    # Home contém só o binário (somente leitura): whitelist já cria um HOME tmpfs.
+    opts+=(--whitelist="$target" --read-only="$target")
+else
+    opts+=(--private)
+fi
+exec firejail "${opts[@]}" -- "$target" "$@"
