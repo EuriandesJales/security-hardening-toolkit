@@ -11,7 +11,7 @@ for nome in "$@"; do alvos+=("testes/unidade/$(basename "$nome")"); done
 [[ ${#alvos[@]} -gt 0 ]] || alvos=(testes/unidade)
 
 mapfile -t scripts < <(git ls-files --cached --others --exclude-standard -- '*.sh' '*.bash' 'arquivos/bin/*' \
-    | grep -vE '^(legado|src)/|^(03-host-hardening-secops|security-suite-opensuse)\.sh$')
+    | grep -v '^legado/')
 
 if command -v shellcheck >/dev/null && command -v bats >/dev/null; then
     dentro() { "$@"; }

@@ -59,6 +59,7 @@ instalar() { run "$REPO/install.sh" "$@"; echo "$output"; }
     modulo a ligado 'executar ufw enable'
     env -u SHT_RAIZ "$REPO/install.sh" --dry-run --so a >"$T/saida"
     grep -q '\[simulação\] ufw enable' "$T/saida"
+    grep -q 'sudo ./install.sh --dry-run' "$T/saida"
     run ! grep -qE '^(sudo|apt-get)' "$CHAMADAS"
 }
 

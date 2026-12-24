@@ -17,7 +17,7 @@ _liberar_ssh() {
     regra=$(_regra_existente "$porta") || true
     if [[ -z "$regra" ]]; then
         executar ufw limit "$porta/tcp" comment 'SSH'
-        log "SSH liberado na porta $porta, com limite de tentativas."
+        feito "SSH liberado na porta $porta, com limite de tentativas."
         return 0
     fi
     log "A porta $porta do SSH já tem uma regra sua; mantida como está."
@@ -59,7 +59,7 @@ instalar_modulo() {
     fi
 
     for porta in $portas; do _liberar_ssh "$porta"; done
-    [[ -n "$portas" ]] || log "Nenhuma porta de entrada foi aberta."
+    [[ -n "$portas" ]] || feito "Nenhuma porta de entrada foi aberta."
 
     if ip link show virbr0 &>/dev/null; then
         # Máquinas virtuais (libvirt): só DHCP e DNS, presos à rede virtual.
@@ -87,5 +87,5 @@ instalar_modulo() {
     if command -v docker &>/dev/null; then
         aviso "Portas publicadas pelo Docker passam por fora do UFW. Prefira publicar em 127.0.0.1."
     fi
-    log "Firewall configurado."
+    feito "Firewall configurado."
 }

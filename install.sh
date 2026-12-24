@@ -4,7 +4,7 @@
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for _lib in saida acoes sistema pacotes etckeeper modulos; do
+for _lib in saida acoes sistema pacotes etckeeper legado modulos; do
     # shellcheck source=/dev/null
     . "$AQUI/lib/$_lib.sh"
 done
@@ -113,6 +113,22 @@ if ! ((sem_perguntar)) && ! simulando; then
 fi
 [[ ${#escolhidos[@]} -gt 0 ]] || { echo "Nenhum módulo escolhido. Nada foi alterado."; exit 0; }
 
+# ------------------------------------------------- restos dos scripts antigos
+# SHT_LEGADO traz a resposta dada antes do sudo: 1 remove, 0 mantém.
+antigos=$(legado_listar)
+if [[ -n "$antigos" && -z "${SHT_LEGADO:-}" ]]; then
+    printf '\nEncontrei itens dos scripts antigos:\n'
+    while IFS='|' read -r etapa caminho texto; do
+        if [[ "$etapa" == 1 ]]; then destino='será removido'; else destino="fica até a etapa $etapa"; fi
+        printf '  %s (%s): %s\n' "$caminho" "$texto" "$destino"
+    done <<<"$antigos"
+    SHT_LEGADO=1
+    if grep -q '^1|' <<<"$antigos" && ! ((sem_perguntar)) && ! simulando; then
+        read -rp "Remover os marcados para remoção? Uma cópia é guardada. [S/n] " resposta || resposta=n
+        case "$resposta" in [nN]*) SHT_LEGADO=0 ;; esac
+    fi
+fi
+
 # ------------------------------------------------------------------ root
 # Nos testes, SHT_RAIZ aponta para uma pasta temporária e root não é necessário.
 if [[ $EUID -ne 0 && -z "${SHT_RAIZ:-}" ]] && ! simulando; then
@@ -122,6 +138,7 @@ if [[ $EUID -ne 0 && -z "${SHT_RAIZ:-}" ]] && ! simulando; then
     exec sudo -- env \
         SHT_SSH_CONNECTION="${SSH_CONNECTION:-}" \
         SHT_USUARIO="$USUARIO_ALVO" \
+        SHT_LEGADO="${SHT_LEGADO:-}" \
         bash "$AQUI/install.sh" --so "$selecao" --yes
 fi
 
@@ -158,6 +175,7 @@ encerrar() {
     fi
     if simulando; then
         printf '\nSimulação: nada foi alterado.\n'
+        [[ $EUID -eq 0 ]] || echo "Sem root, parte do estado atual não aparece. Para ver tudo: sudo ./install.sh --dry-run"
     else
         printf '\nLog: %s\n' "${arquivo_log#"${SHT_RAIZ:-}"}"
     fi
@@ -186,6 +204,7 @@ for m in "${escolhidos[@]}"; do
     esac
 done
 
+if ! ((interrompido)) && [[ -n "$antigos" && "$SHT_LEGADO" == 1 ]]; then legado_substituir; fi
 etckeeper_salvar "security-hardening-toolkit: ${escolhidos[*]}" || houve_falha=1
 ((interrompido)) && exit 130
 exit "$houve_falha"

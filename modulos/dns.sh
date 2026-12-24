@@ -104,5 +104,5 @@ instalar_modulo() {
     fi
 
     _concluido=1
-    log "DNS criptografado em uso."
+    feito "DNS criptografado em uso."
 }

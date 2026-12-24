@@ -54,7 +54,7 @@ instalar_pacotes() {
             continue
         fi
         if familia_instalar "$nome"; then
-            simulando || log "$nome instalado"
+            feito "$nome instalado"
         elif ((opcional)); then
             aviso "Não consegui instalar '$nome'; sigo sem ele."
         else

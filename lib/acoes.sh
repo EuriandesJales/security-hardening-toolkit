@@ -9,6 +9,9 @@ executar() {
     "$@"
 }
 
+# Mensagem de algo concluído. Na simulação não aparece, porque nada foi feito.
+feito() { simulando || log "$@"; }
+
 # gravar_arquivo DEST [MODO]: grava a entrada padrão, só se o conteúdo mudou.
 # Define ARQUIVO_MUDOU. Use redirecionamento, não pipe, para a variável chegar a quem chamou.
 gravar_arquivo() {

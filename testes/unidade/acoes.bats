@@ -77,3 +77,10 @@ setup() {
     pendencia "Reinicie"; pendencia "Reinicie"
     [ "$(cat "$SHT_PENDENCIAS")" = "Reinicie" ]
 }
+
+@test "feito só afirma algo quando não é simulação" {
+    SHT_SIMULAR=1 run feito "DNS em uso"
+    [ -z "$output" ]
+    run feito "DNS em uso"
+    [[ "$output" == *"DNS em uso"* ]]
+}

@@ -63,5 +63,5 @@ instalar_modulo() {
     gravar_arquivo /usr/local/bin/sandbox-run 0755 <"$_RAIZ_PROJETO/arquivos/bin/sandbox-run"
     _instalar_atalhos
     _instalar_flatseal
-    log "Para abrir um programa isolado: jail PROGRAMA"
+    feito "Para abrir um programa isolado: jail PROGRAMA"
 }

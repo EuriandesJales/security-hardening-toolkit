@@ -37,5 +37,5 @@ FIM
     if [[ "$ARQUIVO_MUDOU" == 1 ]] || ! systemctl is-active --quiet fail2ban.service; then
         executar systemctl restart fail2ban.service
     fi
-    log "fail2ban vigiando o SSH."
+    feito "fail2ban vigiando o SSH."
 }

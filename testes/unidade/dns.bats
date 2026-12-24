@@ -110,6 +110,7 @@ F
 @test "simulação não altera nada" {
     SHT_SIMULAR=1 SEM_REDE=1 rodar
     [ "$status" -eq 0 ]
+    [[ "$output" != *"em uso"* ]]
     [ ! -L "$resolv" ]
     [ ! -e "$conf" ]
 }

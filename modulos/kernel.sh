@@ -47,7 +47,7 @@ instalar_modulo() {
     if em_conteiner; then log "Em contêiner: os ajustes foram só gravados."; return 0; fi
     executar sysctl --load="${SHT_RAIZ:-}$arquivo" >/dev/null \
         || aviso "Este kernel não aceitou algum dos ajustes; os outros valem."
-    log "Proteções do kernel aplicadas."
+    feito "Proteções do kernel aplicadas."
 
     ativos=$(cat "${SHT_RAIZ:-}/sys/kernel/security/lsm" 2>/dev/null) || true
     if [[ ",$ativos," == *,selinux,* || ",$ativos," == *,apparmor,* ]]; then
