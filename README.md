@@ -43,8 +43,49 @@ Antes de qualquer mudança, a ferramenta instala o `etckeeper` e guarda o estado
 | `ssh` | Instala o fail2ban, que bloqueia por 1 hora quem erra a senha do SSH 5 vezes. Só entra se o computador aceita SSH |
 | `kernel` | Esconde informações internas do kernel e dificulta alguns ataques. Na família Arch com GRUB, também liga o AppArmor no boot |
 | `dns` | Usa o Quad9, que criptografa as consultas e bloqueia sites maliciosos conhecidos. Se você já escolheu um DNS, ele é mantido |
+| `antivirus` | Instala o ClamAV e mantém a lista de vírus atualizada. Com interface gráfica, instala também o ClamTk |
+| `secops` | Instala o painel `secops` e as notificações |
+| `scans` | Agenda verificações da pasta Downloads, da pasta pessoal e dos programas do sistema |
+| `rootkit` | Procura rootkits toda semana com rkhunter e chkrootkit, nas distros que os oferecem |
+| `usb` | Procura vírus no pendrive ao conectar e avisa o resultado |
+| `vpn` | Prepara o WireGuard e o OpenVPN. Só conecta quando você pedir |
+| `navegador` | Instala o Brave, que já bloqueia anúncios e rastreadores, e o Bitwarden, para guardar senhas |
+| `extensoes` | Se você tem Firefox, Chrome ou Chromium, acrescenta uBlock Origin, Privacy Badger, Bitwarden e Consent-O-Matic |
 | `sandbox` | Instala o Firejail e, onde há interface gráfica, o Flatseal, para controlar as permissões dos programas Flatpak |
 | `gpg` | Instala o GnuPG. Não cria chaves |
+| `wayland` | Desligado por padrão. Faz os programas preferirem o Wayland ao X11; pode atrapalhar programas antigos |
+| `trafficlight` | Desligado por padrão. Acrescenta a extensão da Bitdefender, que pede uma conta |
+
+## O painel
+
+```bash
+secops
+```
+
+![Aba Portas do painel secops](docs/imagens/portas.svg)
+
+Mude de aba com `]` ou com o mouse. As teclas de cada aba aparecem no rodapé. O painel roda
+com a sua conta e só pede a senha de administrador quando você manda alterar algo.
+
+- **Portas:** qual programa abriu cada porta e quem pode acessá-la. Você é avisado uma vez de cada
+  porta nova. Marque como conhecidas as que reconhece, e abra ou bloqueie as outras. Bloquear
+  impede o acesso de fora, mas não fecha o programa.
+- **Scans:** o resultado e o próximo horário de cada verificação. Dá para rodar na hora e mudar o horário.
+- **Quarentena:** os arquivos suspeitos. Dá para isolar, restaurar ou apagar. O ClamTk mostra os mesmos isolados.
+- **VPN:** importa os países, mede a velocidade e conecta.
+- **Avisos:** o histórico das notificações.
+- **Estado:** um resumo do que está protegido e do que precisa de atenção.
+
+Para verificar uma pasta na hora: `secops verificar PASTA`
+
+### VPN gratuita
+
+A VPN troca o endereço que os sites veem e o país de onde você parece acessar. Crie uma conta
+grátis no [Proton VPN](https://protonvpn.com), baixe o arquivo WireGuard de um ou mais países e
+importe na aba VPN; a tecla `d` mostra o passo a passo. Depois, `f` conecta ao mais rápido.
+
+Se a conexão cair, você recebe um aviso e a internet continua **sem** a VPN. O provedor da VPN
+passa a ver os sites que você acessa, no lugar da sua operadora, então escolha um em que confie.
 
 ### Abrir um programa suspeito
 
@@ -110,6 +151,32 @@ sudo rm /etc/systemd/resolved.conf.d/10-secops-dns.conf /etc/NetworkManager/conf
 sudo systemctl restart systemd-resolved
 ```
 
+**Painel, verificações, pendrives e VPN**
+
+```bash
+sudo systemctl disable --now secops-coletor secops-avisos secops-vpn
+for t in /etc/systemd/system/secops-scan-*.timer; do sudo systemctl disable --now "$(basename "$t")"; done
+sudo rm -r /etc/systemd/system/secops-* /etc/tmpfiles.d/secops.conf /etc/systemd/journald.conf.d/10-secops.conf
+sudo rm -r /opt/secops /usr/local/bin/secops /usr/local/sbin/secops-admin
+sudo systemctl daemon-reload
+```
+
+Os perfis de VPN ficam em `/etc/secops`, o histórico em `/var/lib/secops` e em
+`~/.local/state/secops`, e a quarentena em `~/.clamtk/viruses`. Apague-os só se não precisar mais.
+
+**rkhunter:** apague `/etc/rkhunter.conf.local` e, no Arch, `/etc/pacman.d/hooks/secops-rkhunter.hook`.
+
+**Navegadores.** As extensões saem quando o navegador abrir de novo.
+
+```bash
+sudo rm -f /etc/brave/policies/managed/10-secops.json /etc/opt/chrome/policies/managed/10-secops.json
+sudo rm -f /etc/chromium/policies/managed/10-secops.json /etc/firefox/policies/policies.json
+```
+
+Se o Firefox já tinha uma política sua, ela não foi alterada: não apague o último arquivo.
+
+**Wayland:** apague `~/.config/environment.d/50-secops-wayland.conf`.
+
 **Atalhos do sandbox.** Apague também, no `~/.bashrc` e no `~/.zshrc`, o trecho entre
 `>>> secops-sandbox >>>` e `<<< secops-sandbox <<<`.
 
@@ -131,27 +198,34 @@ Os programas instalados saem pelo gerenciador de pacotes da sua distro.
 - **DNS:** se a rede bloquear a criptografia, as consultas seguem sem ela, para você não
   ficar sem internet.
 - **Docker:** as portas que ele publica passam por fora do UFW. Prefira publicar em `127.0.0.1`.
+- **Antivírus:** o ClamAV detecta menos que antivírus comerciais. "Nada encontrado" não é garantia.
+  Arquivos suspeitos da pasta pessoal são isolados sozinhos, menos os de e-mail; em pendrives, você decide.
+- **Pendrives:** a verificação avisa, mas não impede o uso. Espere o resultado antes de abrir os arquivos.
+- **Navegadores:** podem mostrar "gerenciado pela sua organização". É a política que instala as extensões.
+- **Arch:** o Brave e o chkrootkit vêm do AUR, mantido pela comunidade, e só se você já usa `yay` ou `paru`.
 - **SSH:** mais de 6 conexões em 30 segundos do mesmo endereço são bloqueadas por um tempo.
 
 Algo deu errado? O registro completo fica em `/var/log/secops/`, e só o administrador o lê.
 
 ## Onde foi testado
 
-@@TESTADO@@
+O projeto está em fase de testes. Até agora, em 24/12/2026:
+
+| Distro | Módulos `sandbox` e `gpg`, em contêiner | Firewall, SSH, kernel e DNS, em máquina virtual |
+|---|---|---|
+| Debian 13 | passou | firewall, SSH e DNS passaram, inclusive depois de reiniciar; falta conferir o kernel |
+| Arch | passou | passou antes de reiniciar; falta conferir depois |
+| Fedora 45 | passou | falta |
+| openSUSE Tumbleweed | passou | falta |
+| Ubuntu 24.04 | passou | falta |
+
+Os módulos `antivirus`, `secops`, `scans`, `rootkit`, `usb`, `vpn`, `navegador`, `extensoes`,
+`wayland` e `trafficlight` **ainda não foram testados numa instalação real**, nem os comandos de
+desfazer. O que falta está em [`docs/TESTES.md`](docs/TESTES.md).
 
 Distros da mesma família, como Mint, Pop!_OS, Manjaro e CachyOS, devem funcionar, mas ainda
 não foram testadas. Sistemas imutáveis (Silverblue, SteamOS) e sem systemd não são aceitos:
 a ferramenta avisa e sai sem alterar nada.
-
-## Situação do projeto
-
-Pronta a etapa 1, a base descrita acima. Planejadas, sem data:
-
-2. Painel no terminal para ver portas abertas, qual programa usa cada uma, e liberar ou bloquear
-3. Antivírus e verificações agendadas
-4. Verificação de pendrives ao conectar
-5. VPN
-6. Navegador com extensões de segurança
 
 Os scripts antigos estão em [`legado/`](legado/LEIA-ME.md), só para consulta. Não os rode.
 
