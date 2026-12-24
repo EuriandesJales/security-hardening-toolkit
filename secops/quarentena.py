@@ -46,7 +46,19 @@ def isola_sozinho(caminho):
 
 def isolar(caminho, virus=""):
     """Move para a quarentena, sem permissão de execução, e registra de onde veio."""
-    origem = Path(caminho)
+    destino, soma, modo = _guardar(Path(caminho))
+    origem = str(Path(caminho).absolute())
+    _registrar(destino, origem, modo, virus)
+    # O formato do ClamTk é soma:caminho:modo, então não comporta ':' no caminho.
+    linhas = _linhas_clamtk()
+    if not any(c in origem for c in ":\n") and soma not in {l.split(":")[0] for l in linhas}:
+        _gravar_clamtk(linhas + [f"{soma}:{origem}:{modo}"])
+    esquecer_achado(caminho)
+    return destino
+
+
+def _guardar(origem):
+    """Move para a pasta da quarentena. Devolve (destino, soma, modo de antes)."""
     dados = os.lstat(origem)
     if not stat.S_ISREG(dados.st_mode):
         raise ValueError("Só arquivos comuns podem ser isolados.")
@@ -57,16 +69,42 @@ def isolar(caminho, virus=""):
         n += 1
     shutil.move(origem, destino)
     destino.chmod(0o600)
+    return destino, soma, modo
 
+
+def _registrar(destino, origem, modo, virus):
     registro = ler_json(_arq_registro(), {})
-    registro[destino.name] = {"origem": str(origem.absolute()), "modo": modo, "virus": virus, "quando": agora()}
+    registro[destino.name] = {"origem": origem, "modo": modo, "virus": virus, "quando": agora()}
     gravar_json(_arq_registro(), registro)
-    # O formato do ClamTk é soma:caminho:modo, então não comporta ':' no caminho.
-    linhas = _linhas_clamtk()
-    if not any(c in str(origem.absolute()) for c in ":\n") and soma not in {l.split(":")[0] for l in linhas}:
-        _gravar_clamtk(linhas + [f"{soma}:{origem.absolute()}:{modo}"])
-    esquecer_achado(caminho)
-    return destino
+
+
+# ---- quarentena dos scripts antigos
+
+def _antigos():
+    """Arquivos em ~/.quarantine, sem seguir links."""
+    return [Path(pasta) / nome for pasta, _, nomes in os.walk(Path.home() / ".quarantine") for nome in sorted(nomes)
+            if stat.S_ISREG(os.lstat(Path(pasta) / nome).st_mode)]
+
+
+def quantos_antigos():
+    return len(_antigos())
+
+
+def importar_antiga():
+    """Traz os arquivos de ~/.quarantine. Os scripts antigos não anotavam de onde cada um veio.
+
+    Devolve (quantos vieram, nomes dos que falharam).
+    """
+    certos, falhas = 0, []
+    for arquivo in _antigos():
+        try:
+            destino, _, _ = _guardar(arquivo)
+        except (OSError, ValueError):
+            falhas.append(arquivo.name)
+            continue
+        _registrar(destino, "", "644", "")
+        certos += 1
+    return certos, falhas
 
 
 def _linhas_clamtk():

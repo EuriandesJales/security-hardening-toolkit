@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from rich.markup import escape
 from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
@@ -131,7 +132,8 @@ class Aba(TabPane):
             if chave in self.linhas:
                 continue
             self.linhas[chave] = dados
-            self.tabela.add_row(*colunas, key=chave)
+            # Texto puro: um nome de arquivo como "[/x]" seria lido como formatação e derrubaria a tela.
+            self.tabela.add_row(*(c if isinstance(c, Text) else Text(str(c)) for c in colunas), key=chave)
         if self.linhas:
             chaves = list(self.linhas)
             self.tabela.move_cursor(row=chaves.index(antes) if antes in self.linhas else min(linha, len(chaves) - 1))
@@ -292,7 +294,8 @@ class Quarentena(Aba):
     COLUNAS = ("Situação", "Arquivo", "Vírus", "De onde veio", "Quando")
     DICA = "Isolado: guardado sem poder abrir. Esperando você: suspeito que ainda está no lugar. O ClamTk mostra os mesmos isolados."
     BINDINGS = [Binding("i", "isolar", "Isolar"), Binding("v", "restaurar", "Restaurar"),
-                Binding("x", "apagar", "Apagar"), Binding("g", "ignorar", "Ignorar")]
+                Binding("x", "apagar", "Apagar"), Binding("g", "ignorar", "Ignorar"),
+                Binding("o", "antiga", "Quarentena antiga")]
 
     def atualizar(self):
         itens = [(f"achado|{a['caminho']}", a, (cor("esperando você", "critical"), Path(a["caminho"]).name, a["virus"],
@@ -301,6 +304,22 @@ class Quarentena(Aba):
         itens += [(f"isolado|{q['nome']}", q, ("isolado", q["nome"], q["virus"] or "—", q["origem"] or "desconhecida",
                                                curta(q["quando"]))) for q in quarentena.listar()]
         self.preencher(itens)
+        antigos = quarentena.quantos_antigos()
+        self.dica(f"Há {antigos} arquivo(s) na quarentena dos scripts antigos. Aperte o para trazê-los." if antigos else self.DICA)
+
+    def action_antiga(self):
+        antigos = quarentena.quantos_antigos()
+        if not antigos:
+            self.app.notify("Não há nada em ~/.quarantine.")
+            return
+
+        def importar():
+            certos, falhas = quarentena.importar_antiga()
+            self.app.notify(f"{certos} arquivo(s) trazido(s)." + (f" Não consegui trazer: {', '.join(falhas[:5])}" if falhas else ""),
+                            severity="warning" if falhas else "information", timeout=10)
+            self.atualizar()
+        self.app.perguntar(f"Trazer {antigos} arquivo(s) de ~/.quarantine para esta quarentena?\n\nOs scripts antigos não "
+                           "anotavam a origem: ao restaurar, eles vão para a sua pasta pessoal.", importar, "Trazer")
 
     def _tentar(self, acao, mensagem):
         try:
@@ -575,6 +594,10 @@ class Secops(App):
         abas = [a.id for a in self.query(Aba)]
         conteudo = self.query_one(TabbedContent)
         conteudo.active = abas[(abas.index(conteudo.active) + passo) % len(abas)]
+
+    def notify(self, message, **opcoes):
+        """As mensagens citam nomes de arquivos, que não podem ser lidos como formatação."""
+        super().notify(escape(message), **opcoes)
 
     def perguntar(self, texto, acao, sim="Sim"):
         self.push_screen(Pergunta(texto, sim), lambda resposta: acao() if resposta else None)

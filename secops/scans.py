@@ -128,9 +128,14 @@ def chkrootkit():
 
 
 def interpretar_rpm_dpkg(saida):
-    """'S.5....T.  c /etc/x' -> caminho, só se o conteúdo ou a permissão mudou e não é configuração."""
+    """'S.5....T.  c /etc/x' -> caminho, só se o conteúdo ou a permissão mudou, ou o arquivo sumiu, e não é configuração."""
     itens = []
     for linha in saida.splitlines():
+        # Manuais e traduções costumam ser retirados de propósito, para poupar espaço.
+        sumiu = re.match(r"^missing\s+(/(?!etc/|var/|usr/share/(?:doc|man|info|locale|help)/).*)$", linha)
+        if sumiu:
+            itens.append(sumiu[1])
+            continue
         achado = re.match(r"^([.S?][.M?][.5?]\S*)\s+(?:([a-z])\s+)?(/.*)$", linha)
         if not achado:
             continue
