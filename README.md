@@ -2,9 +2,19 @@
 
 Segurança mínima, de fácil acesso, para quem usa Linux no dia a dia.
 
-Um comando instala e configura o básico que quase todo computador deveria ter: firewall,
-DNS criptografado, proteções do kernel e um jeito simples de abrir programas suspeitos
-isolados. Funciona nas famílias Debian, Fedora, Arch e openSUSE, e tudo pode ser desfeito.
+Um comando instala e configura o básico que quase todo computador deveria ter: firewall, DNS
+criptografado, antivírus com verificações agendadas, VPN e um navegador mais seguro. Outro
+comando abre um painel no terminal para acompanhar tudo. Foi feito para as famílias Debian,
+Fedora, Arch e openSUSE.
+
+> [!WARNING]
+> **Projeto em fase de testes.** Boa parte dos módulos ainda não foi testada numa instalação
+> real; veja [onde foi testado](#onde-foi-testado). Por enquanto, prefira uma máquina virtual ou
+> um computador que não faça falta, e comece sempre por `./install.sh --dry-run`.
+
+[Instalação](#instalação) · [Módulos](#o-que-cada-módulo-faz) · [Painel](#o-painel) ·
+[Como desfazer](#como-desfazer) · [Riscos](#riscos-que-você-deve-conhecer) ·
+[Testes](#onde-foi-testado) · [Ideias futuras](#ideias-futuras) · [Licença](#licença)
 
 **O que esta ferramenta não faz:** não torna o computador invulnerável, não substitui as
 atualizações do sistema, não esconde quem você é na internet e não protege quem digita a
@@ -63,6 +73,8 @@ secops
 ```
 
 ![Aba Portas do painel secops](docs/imagens/portas.svg)
+
+*Imagem de exemplo, com dados fictícios.*
 
 Mude de aba com `]` ou com o mouse. As teclas de cada aba aparecem no rodapé. O painel roda
 com a sua conta e só pede a senha de administrador quando você manda alterar algo.
@@ -229,6 +241,14 @@ a ferramenta avisa e sai sem alterar nada.
 
 Os scripts antigos estão em [`legado/`](legado/LEIA-ME.md), só para consulta. Não os rode.
 
+## Ideias futuras
+
+Sem data e sem promessa:
+
+- importar para o painel os arquivos da quarentena dos scripts antigos (`~/.quarantine`)
+- integração com o Wazuh, para quem cuida de vários computadores
+- cuidados com contêineres Docker, como as portas que eles publicam
+
 ## Para quem quer contribuir
 
 ```bash
@@ -240,4 +260,7 @@ testes/vm.sh debian      # firewall, DNS e boot numa máquina virtual (KVM)
 Nenhum deles altera o seu computador. As decisões do projeto estão em
 [`docs/`](docs/superpowers/specs/2026-12-24-unificacao-toolkit-design.md).
 
-Licença [MIT](LICENSE).
+## Licença
+
+[MIT](LICENSE), de EuriandesJales. Você pode usar, copiar, modificar e distribuir, desde que
+mantenha o aviso de autoria. O programa é oferecido sem nenhuma garantia.
