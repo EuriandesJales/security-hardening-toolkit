@@ -84,3 +84,12 @@ setup() {
     run feito "DNS em uso"
     [[ "$output" == *"DNS em uso"* ]]
 }
+
+@test "gravar_arquivo não depende do cmp, que falta no Arch mínimo" {
+    falso cmp 127; falso diff 127
+    gravar_arquivo /etc/x.conf <<<"a"
+    gravar_arquivo /etc/x.conf <<<"a"
+    [ "$ARQUIVO_MUDOU" = 0 ]
+    gravar_arquivo /etc/x.conf <<<"b"
+    [ "$ARQUIVO_MUDOU" = 1 ]
+}

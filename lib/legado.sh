@@ -9,7 +9,7 @@ _existe() { [[ -e "${SHT_RAIZ:-}$1" || -L "${SHT_RAIZ:-}$1" ]]; }
 legado_listar() {
     local raiz="${SHT_RAIZ:-}" nome etapa caminho texto plugins=/usr/lib/zypp/plugins/commit
 
-    if cmp -s "$raiz/usr/local/bin/egrep" <(printf '#!/usr/bin/env bash\nexec grep -E "$@" 2>/dev/null\n'); then
+    if iguais "$raiz/usr/local/bin/egrep" <(printf '#!/usr/bin/env bash\nexec grep -E "$@" 2>/dev/null\n'); then
         echo "1|/usr/local/bin/egrep|substitui um comando do sistema e esconde erros"
     fi
     for nome in "${_ATALHOS_FIREJAIL[@]}"; do

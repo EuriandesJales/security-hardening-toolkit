@@ -26,7 +26,7 @@ _instalar_atalhos() {
     origem="$_RAIZ_PROJETO/arquivos/shell/sandbox.sh"
     if simulando; then echo "[simulação] atalhos jail, jail-net e jail-shell em $USUARIO_HOME"; return 0; fi
     como_usuario mkdir -p "$(dirname "$atalhos")"
-    cmp -s "$origem" "$atalhos" || como_usuario tee "$atalhos" <"$origem" >/dev/null
+    iguais "$origem" "$atalhos" || como_usuario tee "$atalhos" <"$origem" >/dev/null
     for rc in "$USUARIO_HOME/.bashrc" "$USUARIO_HOME/.zshrc"; do
         [[ -f "$rc" ]] || continue
         grep -qF '# >>> secops-sandbox >>>' "$rc" && continue
