@@ -43,8 +43,8 @@ egrep_dos_scripts() { printf '#!/usr/bin/env bash\nexec grep -E "$@" 2>/dev/null
     echo x >"$SHT_RAIZ/etc/cron.d/secops-audit"
     echo x >"$bin/vpn-br-select"
     run legado_listar
-    [[ "$output" == *"2|/etc/cron.d/secops-audit|"* ]]
-    [[ "$output" == *"4|/usr/local/bin/vpn-br-select|"* ]]
+    [[ "$output" == *"secops|/etc/cron.d/secops-audit|"* ]]
+    [[ "$output" == *"vpn|/usr/local/bin/vpn-br-select|"* ]]
     legado_substituir
     [ -e "$SHT_RAIZ/etc/cron.d/secops-audit" ]
     [ -e "$bin/vpn-br-select" ]

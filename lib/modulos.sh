@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Quais módulos existem, em que ordem rodam, e como cada um roda isolado.
 
-MODULOS_ORDEM=(firewall ssh kernel dns sandbox gpg)
+MODULOS_ORDEM=(firewall ssh kernel dns antivirus secops scans rootkit usb vpn navegador extensoes sandbox gpg wayland trafficlight)
 
 _pasta_modulos() { echo "${SHT_MODULOS_DIR:-$_RAIZ_PROJETO/modulos}"; }
 

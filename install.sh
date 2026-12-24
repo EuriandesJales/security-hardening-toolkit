@@ -118,12 +118,17 @@ fi
 antigos=$(legado_listar)
 if [[ -n "$antigos" && -z "${SHT_LEGADO:-}" ]]; then
     printf '\nEncontrei itens dos scripts antigos:\n'
-    while IFS='|' read -r etapa caminho texto; do
-        if [[ "$etapa" == 1 ]]; then destino='será removido'; else destino="fica até a etapa $etapa"; fi
+    sai=0
+    while IFS='|' read -r modulo caminho texto; do
+        if [[ "$modulo" == sempre || " ${escolhidos[*]} " == *" $modulo "* ]]; then
+            destino='será removido'; sai=1
+        else
+            destino="fica, porque o módulo $modulo não foi escolhido"
+        fi
         printf '  %s (%s): %s\n' "$caminho" "$texto" "$destino"
     done <<<"$antigos"
     SHT_LEGADO=1
-    if grep -q '^1|' <<<"$antigos" && ! ((sem_perguntar)) && ! simulando; then
+    if ((sai)) && ! ((sem_perguntar)) && ! simulando; then
         read -rp "Remover os marcados para remoção? Uma cópia é guardada. [S/n] " resposta || resposta=n
         case "$resposta" in [nN]*) SHT_LEGADO=0 ;; esac
     fi
@@ -160,7 +165,7 @@ fi
 SHT_TMP=$(mktemp -d)
 export SHT_MOTIVO="$SHT_TMP/motivo" SHT_PENDENCIAS="$SHT_TMP/pendencias"
 : >"$SHT_PENDENCIAS"
-resultados=(); houve_falha=0; interrompido=0
+resultados=(); prontos=(); houve_falha=0; interrompido=0
 
 # shellcheck disable=SC2317  # chamada pelo trap
 encerrar() {
@@ -196,6 +201,7 @@ for m in "${escolhidos[@]}"; do
     : >"$SHT_MOTIVO"; rc=0
     rodar_modulo "$m" || rc=$?
     if ((interrompido)); then rc=130; fi
+    if ((rc == 0)); then prontos+=("$m"); fi
     case "$rc" in
         0)   if simulando; then resultados+=("$m: simulado"); else resultados+=("$m: feito"); fi ;;
         10)  resultados+=("$m: pulado ($(<"$SHT_MOTIVO"))") ;;
@@ -204,7 +210,7 @@ for m in "${escolhidos[@]}"; do
     esac
 done
 
-if ! ((interrompido)) && [[ -n "$antigos" && "$SHT_LEGADO" == 1 ]]; then legado_substituir; fi
+if ! ((interrompido)) && [[ -n "$antigos" && "$SHT_LEGADO" == 1 ]]; then legado_substituir "${prontos[@]}"; fi
 etckeeper_salvar "security-hardening-toolkit: ${escolhidos[*]}" || houve_falha=1
 ((interrompido)) && exit 130
 exit "$houve_falha"
