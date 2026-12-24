@@ -1,0 +1,91 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034  # campos lidos pelo instalador
+MODULO_DESCRICAO="Firewall UFW: bloqueia o que vem de fora e libera o que sai"
+MODULO_PADRAO=ligado
+
+# Regra de liberação que a pessoa já criou para esta porta, se houver.
+_regra_existente() {
+    local porta="$1" nome='-'
+    [[ "$porta" == 22 ]] && nome='ssh|SSH|OpenSSH'
+    LC_ALL=C ufw show added 2>/dev/null \
+        | grep -E '^ufw (route )?(allow|limit) ' \
+        | grep -E "( port | |,)($porta|$nome)(/tcp|,| |\$)" | head -1
+}
+
+_liberar_ssh() {
+    local porta="$1" regra ip porta_atual
+    regra=$(_regra_existente "$porta") || true
+    if [[ -z "$regra" ]]; then
+        executar ufw limit "$porta/tcp" comment 'SSH'
+        log "SSH liberado na porta $porta, com limite de tentativas."
+        return 0
+    fi
+    log "A porta $porta do SSH já tem uma regra sua; mantida como está."
+    # Regra só para alguns endereços: garante que a conexão atual não caia.
+    read -r ip _ _ porta_atual <<<"${SHT_SSH_CONNECTION:-}" || true
+    if [[ "$regra" == *" from "* && "${porta_atual:-}" == "$porta" ]]; then
+        executar ufw limit from "$ip" to any port "$porta" proto tcp comment 'SSH desta instalação'
+    fi
+}
+
+_devolver_firewalld() {
+    aviso "O UFW não ligou. Voltando ao firewalld."
+    executar systemctl unmask firewalld || true
+    executar systemctl enable --now firewalld || true
+}
+
+instalar_modulo() {
+    local portas='' porta tinha_firewalld=0
+
+    # Antes de qualquer mudança: por onde a pessoa entra neste computador?
+    if ssh_ativo; then
+        if simulando && [[ $EUID -ne 0 ]]; then
+            echo "[simulação] a porta do SSH será descoberta na instalação e liberada antes de ligar o firewall"
+        else
+            portas=$(portas_ssh) || falhar "O SSH está ativo, mas não descobri em qual porta. Não mexi no firewall."
+        fi
+    fi
+
+    instalar_pacotes ufw
+    instalar_pacotes --opcional gufw
+
+    executar ufw default deny incoming
+    if LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; then
+        log "O UFW já estava ligado: suas regras de saída e encaminhamento ficam como estão."
+    else
+        executar ufw default allow outgoing
+        executar ufw default deny routed
+        executar ufw logging low
+    fi
+
+    for porta in $portas; do _liberar_ssh "$porta"; done
+    [[ -n "$portas" ]] || log "Nenhuma porta de entrada foi aberta."
+
+    if ip link show virbr0 &>/dev/null; then
+        # Máquinas virtuais (libvirt): só DHCP e DNS, presos à rede virtual.
+        executar ufw allow in on virbr0 to any port 67 proto udp comment 'libvirt DHCP'
+        executar ufw allow in on virbr0 to any port 53 proto udp comment 'libvirt DNS'
+        executar ufw allow in on virbr0 to any port 53 proto tcp comment 'libvirt DNS'
+        executar ufw route allow in on virbr0 comment 'libvirt para fora'
+    fi
+
+    # Dois firewalls brigam entre si.
+    if _unidade_em_uso firewalld.service; then
+        aviso "Este sistema usa o firewalld. Ele será desligado para o UFW assumir."
+        tinha_firewalld=1
+        trap '[[ $? -eq 0 ]] || _devolver_firewalld' EXIT
+        executar systemctl disable --now firewalld
+        executar systemctl mask firewalld
+    fi
+    executar ufw --force enable
+    executar systemctl enable --now ufw
+    ((tinha_firewalld)) && trap - EXIT
+
+    if _unidade_em_uso nftables.service; then
+        aviso "O serviço nftables está habilitado e pode apagar as regras do UFW ao iniciar. Se você não o usa: sudo systemctl disable nftables"
+    fi
+    if command -v docker &>/dev/null; then
+        aviso "Portas publicadas pelo Docker passam por fora do UFW. Prefira publicar em 127.0.0.1."
+    fi
+    log "Firewall configurado."
+}

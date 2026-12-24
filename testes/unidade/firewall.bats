@@ -1,0 +1,126 @@
+#!/usr/bin/env bats
+load ../apoio
+
+setup() {
+    preparar
+    falso_systemctl
+    # ufw de mentira: REGRAS responde "show added"; LIGADO responde "status".
+    cat >"$FALSOS/ufw" <<'F'
+#!/usr/bin/env bash
+case "$*" in
+    "show added") printf '%s\n' "$REGRAS" ;;
+    status*)      echo "Status: ${LIGADO:-inactive}" ;;
+    *)            echo "ufw $*" >>"$CHAMADAS"
+                  [[ "$*" == "--force enable" && -n "${UFW_FALHA:-}" ]] && exit 1 ;;
+esac
+exit 0
+F
+    chmod +x "$FALSOS/ufw"
+    falso sshd 0 $'port 2222\nport 22022\naddressfamily any\n'
+    falso ip 1
+    export REGRAS='' LIGADO='' SHT_SSH_CONNECTION=''
+    preparar_modulo firewall
+}
+
+@test "libera as portas reais do SSH antes de ligar o firewall" {
+    ATIVOS=ssh.service rodar
+    [ "$status" -eq 0 ]
+    [ "$(linha 'ufw limit 2222/tcp')" -lt "$(linha 'ufw --force enable')" ]
+    [ "$(linha 'ufw limit 22022/tcp')" -lt "$(linha 'ufw --force enable')" ]
+    run ! grep -q 'ufw limit 22/tcp' "$CHAMADAS"
+}
+
+@test "a porta da conexão atual entra mesmo se o sshd não listar" {
+    SHT_SSH_CONNECTION="1.1.1.1 5 2.2.2.2 2200" rodar
+    grep -q 'ufw limit 2200/tcp' "$CHAMADAS"
+}
+
+@test "SSH por socket: usa a porta do socket ativo" {
+    falso sshd 1
+    ATIVOS=ssh.socket ESCUTA='Listen=[::]:2022 (Stream)' rodar
+    grep -q 'ufw limit 2022/tcp' "$CHAMADAS"
+}
+
+@test "sshd não responde: usa as portas em que ele está escutando" {
+    falso sshd 1
+    falso ss 0 $'LISTEN 0 128 0.0.0.0:2022 0.0.0.0:* users:(("sshd",pid=1,fd=3))\nLISTEN 0 128 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=2,fd=3))\n'
+    ATIVOS=sshd.service rodar
+    grep -q 'ufw limit 2022/tcp' "$CHAMADAS"
+    run ! grep -q 'ufw limit 80/tcp' "$CHAMADAS"
+}
+
+@test "SSH ativo sem porta descoberta: falha sem mexer no firewall" {
+    falso sshd 1; falso ss
+    ATIVOS="sshd.service firewalld.service" rodar
+    [ "$status" -ne 0 ]
+    run ! grep -qE '^(ufw|systemctl)' "$CHAMADAS"
+}
+
+@test "sem SSH nenhuma porta é aberta" {
+    rodar
+    [ "$status" -eq 0 ]
+    grep -q 'ufw default deny incoming' "$CHAMADAS"
+    run ! grep -qE 'ufw (limit|allow)' "$CHAMADAS"
+}
+
+@test "regra que a pessoa já tem para o SSH não é ampliada" {
+    falso sshd 0 $'port 2222\n'
+    REGRAS=$'Added user rules (see \'ufw status\' for running firewall):\nufw allow from 192.168.0.0/24 to any port 2222'
+    ATIVOS=ssh.service rodar
+    [ "$status" -eq 0 ]
+    run ! grep -q 'ufw limit' "$CHAMADAS"
+}
+
+@test "regra restrita e instalação por SSH: libera também o endereço atual" {
+    falso sshd 0 $'port 2222\n'
+    REGRAS='ufw allow from 192.168.0.0/24 to any port 2222'
+    ATIVOS=ssh.service SHT_SSH_CONNECTION="10.0.0.9 5 10.0.0.1 2222" rodar
+    grep -q 'ufw limit from 10.0.0.9 to any port 2222 proto tcp' "$CHAMADAS"
+}
+
+@test "regra que bloqueia a porta do SSH não conta como liberada" {
+    falso sshd 0 $'port 2222\n'
+    REGRAS='ufw deny 2222/tcp'
+    ATIVOS=ssh.service rodar
+    grep -q 'ufw limit 2222/tcp' "$CHAMADAS"
+}
+
+@test "firewall já ligado mantém as escolhas de saída e encaminhamento" {
+    LIGADO=active rodar
+    grep -q 'ufw default deny incoming' "$CHAMADAS"
+    run ! grep -qE 'default (allow outgoing|deny routed)' "$CHAMADAS"
+}
+
+@test "firewalld é desligado só depois das regras prontas" {
+    ATIVOS="firewalld.service ssh.service" rodar
+    [ "$(linha 'ufw limit 2222/tcp')" -lt "$(linha 'systemctl mask firewalld')" ]
+    [ "$(linha 'systemctl mask firewalld')" -lt "$(linha 'ufw --force enable')" ]
+}
+
+@test "se o UFW não ligar, o firewalld volta" {
+    UFW_FALHA=1 ATIVOS=firewalld.service rodar
+    [ "$status" -ne 0 ]
+    [ "$(linha 'ufw --force enable')" -lt "$(linha 'systemctl unmask firewalld')" ]
+    grep -q 'systemctl enable --now firewalld' "$CHAMADAS"
+}
+
+@test "sem firewalld, falha do UFW não liga o firewalld" {
+    UFW_FALHA=1 rodar
+    [ "$status" -ne 0 ]
+    run ! grep -q firewalld "$CHAMADAS"
+}
+
+@test "regras de máquina virtual só com a rede virbr0" {
+    rodar
+    run ! grep -q '^ufw.*virbr0' "$CHAMADAS"
+    falso ip 0
+    rodar
+    grep -q 'ufw allow in on virbr0 to any port 67 proto udp' "$CHAMADAS"
+}
+
+@test "simulação sem root explica que a porta será descoberta depois" {
+    SHT_SIMULAR=1 ATIVOS=ssh.service rodar
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"porta do SSH"* ]]
+    run ! grep -qE '^(ufw|systemctl)' "$CHAMADAS"
+}

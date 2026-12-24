@@ -42,3 +42,33 @@ esac
 F
     chmod +x "$FALSOS/etckeeper"
 }
+
+# systemctl de mentira. ATIVOS: unidades ativas e habilitadas, separadas por espaço.
+# ESCUTA: resposta de "systemctl show ... Listen".
+falso_systemctl() {
+    cat >"$FALSOS/systemctl" <<'F'
+#!/usr/bin/env bash
+case "$1" in
+    is-active|is-enabled) for u in "$@"; do [[ " $ATIVOS " == *" $u "* ]] && exit 0; done; exit 3 ;;
+    show)  printf '%s\n' "$ESCUTA" ;;
+    *)     echo "systemctl $*" >>"$CHAMADAS" ;;
+esac
+F
+    chmod +x "$FALSOS/systemctl"
+    export ATIVOS='' ESCUTA=''
+}
+
+# Prepara o ambiente de um módulo; todo pacote parece já instalado.
+preparar_modulo() {
+    MODULO="$1"
+    export FAMILIA=debian USUARIO_ALVO=teste USUARIO_HOME="$SHT_RAIZ/home/teste" USUARIO_UID=1000
+    falso dpkg-query 0 'install ok installed'
+    falso rpm; falso pacman
+}
+
+# Roda o módulo pelo executor de verdade.
+# shellcheck disable=SC2154  # output é definida pelo run do bats
+rodar() { run bash "$REPO/lib/executor.sh" "$REPO/modulos/$MODULO.sh"; echo "$output"; }
+
+# Número da primeira linha de $CHAMADAS que contém o texto.
+linha() { grep -nF -- "$1" "$CHAMADAS" | head -1 | cut -d: -f1; }
