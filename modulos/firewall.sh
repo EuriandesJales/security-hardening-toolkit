@@ -50,7 +50,7 @@ instalar_modulo() {
     instalar_pacotes --opcional gufw
 
     executar ufw default deny incoming
-    if LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; then
+    if LC_ALL=C ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then
         log "O UFW já estava ligado: suas regras de saída e encaminhamento ficam como estão."
     else
         executar ufw default allow outgoing

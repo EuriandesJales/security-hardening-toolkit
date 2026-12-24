@@ -95,3 +95,10 @@ F
     [ "$status" -eq 0 ]
     [[ "$output" == *"[simulação]"*ufw* ]]
 }
+
+@test "pacote com descrição longa não é dado como ausente" {
+    printf '#!/usr/bin/env bash\necho "Package: ufw"\nseq 200000\n' >"$FALSOS/apt-cache"; chmod +x "$FALSOS/apt-cache"
+    carregar_familia debian
+    set -o pipefail
+    familia_disponivel ufw
+}

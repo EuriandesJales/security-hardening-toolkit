@@ -42,7 +42,7 @@ motivo_nao_suportado() {
         return 0
     fi
     if [[ -e "$raiz/run/ostree-booted" ]] || grep -qs '^ID=steamos' "$raiz/etc/os-release" \
-        || findmnt --noheadings --target /usr --output OPTIONS 2>/dev/null | tr ',' '\n' | grep -qx ro; then
+        || findmnt --noheadings --target /usr --output OPTIONS 2>/dev/null | tr ',' '\n' | grep -x ro >/dev/null; then
         echo "este é um sistema imutável: os programas não são instalados do jeito que a ferramenta espera"
         return 0
     fi
