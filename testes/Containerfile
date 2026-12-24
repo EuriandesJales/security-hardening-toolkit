@@ -4,5 +4,6 @@ RUN apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends bats parallel shellcheck git iproute2 procps >/dev/null \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --create-home teste
+ENV LANG=C.UTF-8
 USER teste
 WORKDIR /repo
