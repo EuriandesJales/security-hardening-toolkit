@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # Apoio dos testes de unidade: sistema de arquivos e comandos de mentira.
 
+bats_require_minimum_version 1.5.0
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export REPO
 

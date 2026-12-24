@@ -1,0 +1,7 @@
+# shellcheck shell=bash
+# Família Debian: Ubuntu, Mint, Pop!_OS, Zorin, Kali…
+_apt() { executar env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 "$@"; }
+familia_atualizar()  { _apt update -qq; }
+familia_disponivel() { apt-cache show "$1" 2>/dev/null | grep -q '^Package:'; }
+familia_instalado()  { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q ' installed$'; }
+familia_instalar()   { _apt install -y "$@"; }
