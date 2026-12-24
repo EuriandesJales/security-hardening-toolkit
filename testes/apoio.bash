@@ -1,0 +1,29 @@
+# shellcheck shell=bash
+# Apoio dos testes de unidade: sistema de arquivos e comandos de mentira.
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export REPO
+
+# Cria uma raiz temporária e uma pasta de comandos falsos no início do PATH.
+preparar() {
+    export SHT_RAIZ="$BATS_TEST_TMPDIR/raiz"
+    export SHT_MOTIVO="$BATS_TEST_TMPDIR/motivo"
+    export SHT_PENDENCIAS="$BATS_TEST_TMPDIR/pendencias"
+    export CHAMADAS="$BATS_TEST_TMPDIR/chamadas"
+    export FALSOS="$BATS_TEST_TMPDIR/falsos"
+    mkdir -p "$SHT_RAIZ" "$FALSOS"
+    : >"$SHT_MOTIVO"; : >"$SHT_PENDENCIAS"; : >"$CHAMADAS"
+    export PATH="$FALSOS:$PATH"
+}
+
+# falso NOME [CODIGO] [SAIDA]: comando que registra a chamada, imprime SAIDA e sai com CODIGO.
+falso() {
+    printf '%s' "${3:-}" >"$FALSOS/.$1.saida"
+    cat >"$FALSOS/$1" <<FIM
+#!/usr/bin/env bash
+printf '%s\n' "$1\${*:+ \$*}" >>"\$CHAMADAS"
+cat "$FALSOS/.$1.saida"
+exit ${2:-0}
+FIM
+    chmod +x "$FALSOS/$1"
+}
