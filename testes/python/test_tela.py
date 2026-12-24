@@ -33,7 +33,7 @@ def app(isolado, monkeypatch):
 
 def usar(app, roteiro):
     async def rodar():
-        async with app.run_test(size=(120, 30)) as piloto:
+        async with app.run_test(size=(120, 30), notifications=True) as piloto:
             await piloto.pause(0.3)
             await roteiro(piloto)
     asyncio.run(rodar())
