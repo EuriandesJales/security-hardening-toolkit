@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ações de administrador que a tela do secops pode pedir. Sem argumentos, mostra a lista.
+exec /usr/bin/python3 -I /opt/secops/secops/iniciar.py admin "$@"

@@ -1,0 +1,17 @@
+# Gerado pelo security-hardening-toolkit. Desligado por padrão; liga-se na tela, aba VPN.
+[Unit]
+Description=secops: última VPN usada, ao ligar o computador
+Wants=network-online.target
+After=network-online.target systemd-resolved.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/secops-admin vpn-conectar --ultima
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

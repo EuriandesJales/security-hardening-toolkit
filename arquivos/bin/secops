@@ -1,0 +1,5 @@
+#!/bin/sh
+# Abre a tela do secops. O ambiente isolado só existe onde a distro tem um Textual antigo.
+python=/opt/secops/venv/bin/python
+[ -x "$python" ] || python=/usr/bin/python3
+exec "$python" -I /opt/secops/secops/iniciar.py tela "$@"

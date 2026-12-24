@@ -1,0 +1,19 @@
+# Gerado pelo security-hardening-toolkit
+# Roda como a pessoa; o grupo extra vale só para este serviço e permite ler o journal.
+[Unit]
+Description=secops: notificações e verificação de pendrives
+After=systemd-journald.service
+
+[Service]
+User=@USUARIO@
+SupplementaryGroups=systemd-journal
+ExecStart=/usr/bin/python3 -I /opt/secops/secops/iniciar.py avisos
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

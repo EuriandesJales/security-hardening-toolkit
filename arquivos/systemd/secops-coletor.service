@@ -1,0 +1,14 @@
+# Gerado pelo security-hardening-toolkit
+[Unit]
+Description=secops: portas abertas, estado das proteções e vigia da VPN
+After=network.target systemd-tmpfiles-setup.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/secops/secops/iniciar.py coletor
+Restart=always
+RestartSec=10
+Nice=10
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
