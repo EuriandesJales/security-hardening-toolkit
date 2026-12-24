@@ -66,6 +66,9 @@ preparar_modulo() {
     falso rpm; falso pacman
 }
 
+# Um computador com interface gráfica instalada.
+com_janelas() { mkdir -p "$SHT_RAIZ/usr/share/wayland-sessions"; : >"$SHT_RAIZ/usr/share/wayland-sessions/x.desktop"; }
+
 # Roda o módulo pelo executor de verdade.
 # shellcheck disable=SC2154  # output é definida pelo run do bats
 rodar() { run bash "$REPO/lib/executor.sh" "$REPO/modulos/$MODULO.sh"; echo "$output"; }

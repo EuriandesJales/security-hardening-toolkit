@@ -35,6 +35,8 @@ testar_aqui() {
     esac
     useradd --create-home teste
     touch /home/teste/.bashrc
+    # Faz de conta que há interface gráfica, para o Flatpak também ser instalado.
+    mkdir -p /usr/share/wayland-sessions; touch /usr/share/wayland-sessions/teste.desktop
 
     passo "simulação como usuário comum"
     foto >/tmp/antes
@@ -52,6 +54,8 @@ testar_aqui() {
     command -v firejail gpg || reprovar "programa ausente"
     [[ "$(stat -c %U /home/teste/.config/secops/sandbox.sh)" == teste ]] || reprovar "atalhos com dono errado"
     git -C /etc diff --quiet || reprovar "mudanças em /etc fora do histórico"
+
+    ! command -v sendmail exim4 postfix || reprovar "um servidor de e-mail foi instalado junto"
 
     passo "segunda vez"
     somas >/tmp/antes; commits=$(git -C /etc rev-list --count HEAD)

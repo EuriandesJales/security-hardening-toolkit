@@ -57,11 +57,12 @@ _instalar_flatseal() {
 
 instalar_modulo() {
     instalar_pacotes firejail
-    instalar_pacotes --opcional firejail-perfis flatpak
+    instalar_pacotes --opcional firejail-perfis
+    if tem_janelas; then instalar_pacotes --opcional flatpak; fi
     _dar_acesso_ao_firejail
     gravar_arquivo /etc/firejail/secops-untrusted.profile <"$_RAIZ_PROJETO/arquivos/firejail/secops-untrusted.profile"
     gravar_arquivo /usr/local/bin/sandbox-run 0755 <"$_RAIZ_PROJETO/arquivos/bin/sandbox-run"
     _instalar_atalhos
-    _instalar_flatseal
+    if tem_janelas; then _instalar_flatseal; fi
     feito "Para abrir um programa isolado: jail PROGRAMA"
 }

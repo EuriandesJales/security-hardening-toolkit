@@ -21,7 +21,7 @@ setup() {
     [ "$status" -eq 0 ]
     grep -qx 'port = 2222,22022' "$regra"
     grep -qx 'backend = systemd' "$regra"
-    grep -qx 'banaction = ufw' "$regra"
+    grep -qx 'banaction = secops-ufw' "$regra"
     grep -q 'systemctl enable fail2ban.service' "$CHAMADAS"
     grep -q 'systemctl restart fail2ban.service' "$CHAMADAS"
 }

@@ -102,3 +102,12 @@ F
     set -o pipefail
     familia_disponivel ufw
 }
+
+@test "debian: o etckeeper vem sem o servidor de e-mail recomendado" {
+    carregar_familia debian
+    falso apt-get
+    familia_instalar etckeeper
+    grep -q 'install -y --no-install-recommends etckeeper' "$CHAMADAS"
+    familia_instalar flatpak
+    grep -q 'install -y flatpak' "$CHAMADAS"
+}

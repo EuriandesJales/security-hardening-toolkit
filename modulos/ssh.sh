@@ -13,12 +13,14 @@ instalar_modulo() {
     fi
 
     instalar_pacotes fail2ban python-systemd
+    gravar_arquivo /etc/fail2ban/action.d/secops-ufw.conf \
+        <"$_RAIZ_PROJETO/arquivos/fail2ban/secops-ufw.conf"
     copia=$(copia_de_seguranca "$regra")
     gravar_arquivo "$regra" <<FIM
 # Gerado pelo security-hardening-toolkit
 [DEFAULT]
 backend = systemd
-banaction = ufw
+banaction = secops-ufw
 bantime = 1h
 findtime = 10m
 maxretry = 5

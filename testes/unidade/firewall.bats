@@ -124,3 +124,24 @@ F
     [[ "$output" == *"porta do SSH"* ]]
     run ! grep -qE '^(ufw|systemctl)' "$CHAMADAS"
 }
+
+@test "kernel atualizado sem reiniciar: explica e não mexe em nada" {
+    mkdir -p "$SHT_RAIZ/usr/lib/modules/7.2.0"
+    falso uname 0 7.1.0
+    ATIVOS=firewalld.service rodar
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Reinicie"* ]]
+    run ! grep -qE '^(ufw|systemctl)' "$CHAMADAS"
+
+    mkdir -p "$SHT_RAIZ/usr/lib/modules/7.1.0"
+    rodar
+    [ "$status" -eq 0 ]
+}
+
+@test "a janela do firewall só entra onde há interface gráfica" {
+    rodar
+    run ! grep -q gufw "$CHAMADAS"
+    com_janelas
+    rodar
+    grep -q gufw "$CHAMADAS"
+}

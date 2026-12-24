@@ -37,6 +37,12 @@ _devolver_firewalld() {
 instalar_modulo() {
     local portas='' porta tinha_firewalld=0
 
+    # No Arch, atualizar o kernel apaga os módulos do que está em uso, e o firewall não liga.
+    if [[ -d "${SHT_RAIZ:-}/usr/lib/modules" && ! -d "${SHT_RAIZ:-}/usr/lib/modules/$(uname -r)" ]]; then
+        simulando || falhar "O kernel foi atualizado e o antigo ainda está em uso. Reinicie o computador e rode de novo."
+        aviso "O kernel foi atualizado: reinicie o computador antes de instalar."
+    fi
+
     # Antes de qualquer mudança: por onde a pessoa entra neste computador?
     if ssh_ativo; then
         if simulando && [[ $EUID -ne 0 ]]; then
@@ -47,7 +53,7 @@ instalar_modulo() {
     fi
 
     instalar_pacotes ufw
-    instalar_pacotes --opcional gufw
+    if tem_janelas; then instalar_pacotes --opcional gufw; fi
 
     executar ufw default deny incoming
     if LC_ALL=C ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then

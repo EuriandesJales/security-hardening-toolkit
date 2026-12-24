@@ -16,6 +16,14 @@ F
     chmod +x "$FALSOS/flatpak" "$FALSOS/runuser"
     falso stat 0 '4755 root'
     mkdir -p "$USUARIO_HOME"; : >"$USUARIO_HOME/.bashrc"
+    com_janelas
+}
+
+@test "sem interface gráfica: nada de Flatpak nem Flatseal" {
+    rm -r "$SHT_RAIZ/usr/share/wayland-sessions"
+    rodar
+    [ "$status" -eq 0 ]
+    run ! grep -qi flatpak "$CHAMADAS"
 }
 
 @test "Firejail restrito a um grupo: a pessoa entra nele" {
@@ -91,6 +99,6 @@ F
 @test "simulação não altera nada" {
     SHT_SIMULAR=1 rodar
     [ "$status" -eq 0 ]
-    [ ! -e "$SHT_RAIZ/usr" ]
+    [ ! -e "$SHT_RAIZ/usr/local" ]
     [ ! -s "$USUARIO_HOME/.bashrc" ]
 }

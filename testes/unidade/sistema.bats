@@ -105,3 +105,11 @@ T
     [ "$USUARIO_HOME" = /home/teste ]
     [ "$USUARIO_UID" = "$(id -u teste)" ]
 }
+
+@test "tem_janelas reconhece sessões Wayland e X11" {
+    run ! tem_janelas
+    mkdir -p "$SHT_RAIZ/usr/share/xsessions"
+    run ! tem_janelas
+    : >"$SHT_RAIZ/usr/share/xsessions/i3.desktop"
+    tem_janelas
+}

@@ -54,6 +54,12 @@ em_conteiner() {
     systemd-detect-virt --container --quiet 2>/dev/null
 }
 
+# Há interface gráfica instalada? Num servidor, programas de janela só ocupam espaço.
+tem_janelas() {
+    compgen -G "${SHT_RAIZ:-}/usr/share/wayland-sessions/*.desktop" >/dev/null \
+        || compgen -G "${SHT_RAIZ:-}/usr/share/xsessions/*.desktop" >/dev/null
+}
+
 resolver_usuario() {
     local dados
     USUARIO_ALVO="${SHT_USUARIO:-${SUDO_USER:-$(id -un)}}"
