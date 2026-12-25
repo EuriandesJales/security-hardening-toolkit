@@ -8,9 +8,9 @@ comando abre um painel no terminal para acompanhar tudo. Foi feito para as famí
 Fedora, Arch e openSUSE.
 
 > [!WARNING]
-> **Projeto em fase de testes.** Boa parte dos módulos ainda não foi testada numa instalação
-> real; veja [onde foi testado](#onde-foi-testado). Por enquanto, prefira uma máquina virtual ou
-> um computador que não faça falta, e comece sempre por `./install.sh --dry-run`.
+> **Projeto em fase de testes.** Só o Debian 13 passou em todos os testes em máquina virtual; no
+> openSUSE há falhas em aberto. Veja [onde foi testado](#onde-foi-testado). Por enquanto, prefira
+> uma máquina virtual ou um computador que não faça falta, e comece sempre por `./install.sh --dry-run`.
 
 [Instalação](#instalação) · [Módulos](#o-que-cada-módulo-faz) · [Painel](#o-painel) ·
 [Como desfazer](#como-desfazer) · [Riscos](#riscos-que-você-deve-conhecer) ·
@@ -228,19 +228,28 @@ Algo deu errado? O registro completo fica em `/var/log/secops/`, e só o adminis
 
 ## Onde foi testado
 
-O projeto está em fase de testes. Até agora, em 24/12/2026:
+Situação em 24/12/2026, com a instalação completa em máquina virtual:
 
-| Distro | Módulos `sandbox` e `gpg`, em contêiner | Firewall, SSH, kernel e DNS, em máquina virtual |
-|---|---|---|
-| Debian 13 | passou | firewall, SSH e DNS passaram, inclusive depois de reiniciar; falta conferir o kernel |
-| Arch | passou | passou antes de reiniciar; falta conferir depois |
-| Fedora 45 | passou | falta |
-| openSUSE Tumbleweed | passou | falta |
-| Ubuntu 24.04 | passou | falta |
+| Distro | Resultado |
+|---|---|
+| Debian 13 | passou em tudo |
+| openSUSE Tumbleweed | instala e volta bem depois de reiniciar, mas com duas falhas em aberto: o bloqueio de teste do fail2ban não apareceu no firewall e a conexão OpenVPN não completou. O teste parou ao desfazer, que falta conferir |
+| Fedora 45 | a última rodada completa teve 2 falhas; as correções ainda não foram confirmadas |
+| Arch | a última rodada completa teve 2 falhas; as correções ainda não foram confirmadas |
+| Ubuntu 24.04 | só em contêiner, com os módulos `sandbox` e `gpg` |
 
-Os módulos `antivirus`, `secops`, `scans`, `rootkit`, `usb`, `vpn`, `navegador`, `extensoes`,
-`wayland` e `trafficlight` **ainda não foram testados numa instalação real**, nem os comandos de
-desfazer. O que falta está em [`docs/TESTES.md`](docs/TESTES.md).
+Em cada máquina virtual, o teste:
+
+- instala todos os módulos padrão e confere que instalar de novo não muda nada
+- confere firewall, SSH, kernel e DNS, antes e depois de reiniciar
+- faz o fail2ban bloquear um endereço, e a tela abrir e bloquear portas
+- isola um arquivo de teste de vírus em Downloads e acha outro num pendrive, sem movê-lo
+- liga uma VPN WireGuard e uma OpenVPN, derruba o servidor e espera o aviso
+- desfaz tudo com os comandos deste README e confere que o sistema voltou ao que era
+
+**Ainda não foi testado:** a VPN com uma conta real do Proton, as extensões dentro dos navegadores,
+as notificações em cada ambiente gráfico, o Brave no Arch, e os módulos `wayland` e `trafficlight`.
+O que falta está em [`docs/TESTES.md`](docs/TESTES.md).
 
 Distros da mesma família, como Mint, Pop!_OS, Manjaro e CachyOS, devem funcionar, mas ainda
 não foram testadas. Sistemas imutáveis (Silverblue, SteamOS) e sem systemd não são aceitos:
@@ -252,7 +261,6 @@ Os scripts antigos estão em [`legado/`](legado/LEIA-ME.md), só para consulta. 
 
 Sem data e sem promessa:
 
-- importar para o painel os arquivos da quarentena dos scripts antigos (`~/.quarantine`)
 - integração com o Wazuh, para quem cuida de vários computadores
 - cuidados com contêineres Docker, como as portas que eles publicam
 
@@ -261,7 +269,7 @@ Sem data e sem promessa:
 ```bash
 testes/rodar.sh          # ShellCheck e testes de unidade, em segundos
 testes/familias.sh       # instala de verdade em contêineres (podman ou docker)
-testes/vm.sh debian      # firewall, DNS e boot numa máquina virtual (KVM)
+testes/vm.sh debian      # instala, confere, reinicia e desfaz numa máquina virtual (KVM), em uns 15 minutos
 ```
 
 Nenhum deles altera o seu computador. As decisões do projeto estão em
