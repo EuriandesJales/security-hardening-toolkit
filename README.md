@@ -1,4 +1,4 @@
-# Security Hardening Toolkit
+# ProtegoLinux
 
 Segurança mínima, de fácil acesso, para quem usa Linux no dia a dia.
 
@@ -25,8 +25,8 @@ senha num site falso. Ela diminui os riscos mais comuns; o resto ainda depende d
 Leia antes de rodar: um script que pede a senha de administrador pode fazer qualquer coisa.
 
 ```bash
-git clone https://github.com/EuriandesJales/security-hardening-toolkit.git
-cd security-hardening-toolkit
+git clone https://github.com/EuriandesJales/ProtegoLinux.git
+cd ProtegoLinux
 ./install.sh --dry-run   # mostra o que seria feito, sem alterar nada
 ./install.sh             # abre o menu e instala
 ```

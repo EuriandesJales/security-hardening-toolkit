@@ -1,4 +1,4 @@
-# Gerado pelo security-hardening-toolkit
+# Gerado pelo ProtegoLinux
 [Unit]
 Description=secops: portas abertas, estado das proteções e vigia da VPN
 After=network.target systemd-tmpfiles-setup.service

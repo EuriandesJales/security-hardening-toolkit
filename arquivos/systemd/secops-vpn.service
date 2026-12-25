@@ -1,4 +1,4 @@
-# Gerado pelo security-hardening-toolkit. Desligado por padrão; liga-se na tela, aba VPN.
+# Gerado pelo ProtegoLinux. Desligado por padrão; liga-se na tela, aba VPN.
 [Unit]
 Description=secops: última VPN usada, ao ligar o computador
 Wants=network-online.target

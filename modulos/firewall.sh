@@ -60,7 +60,7 @@ _garantir_no_boot() {
         done
     fi
     if [[ -n "$lista" ]]; then
-        gravar_arquivo /etc/modules-load.d/secops-ufw.conf <<<"# Gerado pelo security-hardening-toolkit"$'\n'"${lista%$'\n'}"
+        gravar_arquivo /etc/modules-load.d/secops-ufw.conf <<<"# Gerado pelo ProtegoLinux"$'\n'"${lista%$'\n'}"
     fi
     gravar_arquivo /usr/local/sbin/secops-firewall 0755 <"$_RAIZ_PROJETO/arquivos/bin/secops-firewall"
     gravar_arquivo /etc/systemd/system/secops-firewall.service <"$_RAIZ_PROJETO/arquivos/systemd/secops-firewall.service"

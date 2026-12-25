@@ -33,7 +33,7 @@ etckeeper_iniciar() {
         aviso "O histórico de /etc tem um endereço remoto. Ele contém senhas e chaves: não o envie para fora."
     fi
 
-    etckeeper_salvar "Estado inicial, antes do security-hardening-toolkit" || return 1
+    etckeeper_salvar "Estado inicial, antes do ProtegoLinux" || return 1
     _git_etc rev-parse -q --verify "refs/tags/$ETC_MARCA" >/dev/null \
         || _git_etc tag "$ETC_MARCA" || return 1
     log "Estado guardado. Para ver o que mudou depois: sudo git -C /etc diff $ETC_MARCA"

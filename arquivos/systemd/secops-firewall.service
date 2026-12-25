@@ -1,4 +1,4 @@
-# Gerado pelo security-hardening-toolkit
+# Gerado pelo ProtegoLinux
 [Unit]
 Description=secops: confere se o firewall ligou inteiro
 After=ufw.service

@@ -1,4 +1,4 @@
-# Security Hardening Toolkit: design da unificação
+# ProtegoLinux: design da unificação
 
 Data: 24/12/2026 · Situação: aprovado em 24/12/2026
 
@@ -60,7 +60,7 @@ Dar segurança mínima, de fácil acesso, a quem usa Linux: um comando instala e
 | 3. Tudo em Python | uma linguagem só | reescreve o que já funciona; ShellCheck perde sentido |
 
 ```
-security-hardening-toolkit/
+ProtegoLinux/
 ├─ install.sh       único arquivo que a pessoa roda
 ├─ lib/             detecção da família, log, simulação, backup, gravação de arquivos
 ├─ familias/        apt.sh  dnf.sh  pacman.sh  zypper.sh

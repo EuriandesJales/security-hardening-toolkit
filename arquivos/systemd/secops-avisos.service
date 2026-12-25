@@ -1,4 +1,4 @@
-# Gerado pelo security-hardening-toolkit
+# Gerado pelo ProtegoLinux
 # Roda como a pessoa; o grupo extra vale só para este serviço e permite ler o journal.
 [Unit]
 Description=secops: notificações e verificação de pendrives

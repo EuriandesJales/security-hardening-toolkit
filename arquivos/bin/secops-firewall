@@ -1,5 +1,5 @@
 #!/bin/sh
-# Gerado pelo security-hardening-toolkit
+# Gerado pelo ProtegoLinux
 # Com o iptables antigo, comum no openSUSE, o UFW às vezes falha ao ligar o computador
 # e deixa o firewall pela metade. Este programa confere as regras e recarrega se faltar algo.
 raiz="${SHT_RAIZ:-}"

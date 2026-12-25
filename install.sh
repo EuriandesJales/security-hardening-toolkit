@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Security Hardening Toolkit: segurança mínima, de fácil acesso, para Linux.
+# ProtegoLinux: segurança mínima, de fácil acesso, para Linux.
 # Leia antes de rodar, e comece por:  ./install.sh --dry-run
 set -euo pipefail
 umask 022   # com uma máscara mais fechada, os programas e a configuração ficariam ilegíveis
@@ -212,6 +212,6 @@ for m in "${escolhidos[@]}"; do
 done
 
 if ! ((interrompido)) && [[ -n "$antigos" && "$SHT_LEGADO" == 1 ]]; then legado_substituir "${prontos[@]}"; fi
-etckeeper_salvar "security-hardening-toolkit: ${escolhidos[*]}" || houve_falha=1
+etckeeper_salvar "ProtegoLinux: ${escolhidos[*]}" || houve_falha=1
 ((interrompido)) && exit 130
 exit "$houve_falha"

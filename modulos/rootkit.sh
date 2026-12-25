@@ -5,7 +5,7 @@ MODULO_PADRAO=ligado
 
 _configurar_rkhunter() {
     local conf=/etc/rkhunter.conf.local raiz="${SHT_RAIZ:-}" gerente=NONE copia item
-    if [[ -f "$raiz$conf" ]] && ! grep -qE 'security-hardening-toolkit|03-host-hardening' "$raiz$conf"; then
+    if [[ -f "$raiz$conf" ]] && ! grep -qE 'ProtegoLinux|security-hardening-toolkit|03-host-hardening' "$raiz$conf"; then
         log "$conf já tem escolhas suas; mantido."
         return 0
     fi
@@ -13,7 +13,7 @@ _configurar_rkhunter() {
     case "$FAMILIA" in debian) gerente=DPKG ;; fedora|opensuse) gerente=RPM ;; esac
     copia=$(copia_de_seguranca "$conf")
     gravar_arquivo "$conf" < <(
-        echo "# Gerado pelo security-hardening-toolkit"
+        echo "# Gerado pelo ProtegoLinux"
         echo "PKGMGR=$gerente"
         # O rkhunter recusa caminhos que não existem.
         if [[ -d "$raiz/etc/.git" ]]; then echo "ALLOWHIDDENDIR=/etc/.git"; fi
@@ -26,7 +26,7 @@ _configurar_rkhunter() {
     fi
     if [[ "$FAMILIA" == arch ]]; then
         gravar_arquivo /etc/pacman.d/hooks/secops-rkhunter.hook <<'FIM'
-# Gerado pelo security-hardening-toolkit: sem isto, toda atualização pareceria suspeita.
+# Gerado pelo ProtegoLinux: sem isto, toda atualização pareceria suspeita.
 [Trigger]
 Operation = Install
 Operation = Upgrade

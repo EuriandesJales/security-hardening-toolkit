@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 load ../apoio
 
-INICIAL="Estado inicial, antes do security-hardening-toolkit"
+INICIAL="Estado inicial, antes do ProtegoLinux"
 
 setup() {
     preparar

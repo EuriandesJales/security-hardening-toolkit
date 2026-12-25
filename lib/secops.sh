@@ -50,7 +50,7 @@ instalar_scan() {
     local nome="$1" descricao="$2" quando="$3" usuario=''
     if [[ "${4:-}" == usuario ]]; then usuario="User=$USUARIO_ALVO"; fi
     gravar_arquivo "/etc/systemd/system/secops-scan-$nome.service" <<FIM
-# Gerado pelo security-hardening-toolkit
+# Gerado pelo ProtegoLinux
 [Unit]
 Description=secops: $descricao
 
@@ -64,7 +64,7 @@ IOSchedulingClass=idle
 NoNewPrivileges=yes
 FIM
     gravar_arquivo "/etc/systemd/system/secops-scan-$nome.timer" <<FIM
-# Gerado pelo security-hardening-toolkit. Para mudar o horário: secops, aba Scans.
+# Gerado pelo ProtegoLinux. Para mudar o horário: secops, aba Scans.
 [Unit]
 Description=secops: horário de $descricao
 

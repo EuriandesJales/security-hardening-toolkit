@@ -33,7 +33,7 @@ instalar_modulo() {
     fi
     copia=$(copia_de_seguranca "$regra")
     gravar_arquivo "$regra" < <(
-        echo "# Gerado pelo security-hardening-toolkit"
+        echo "# Gerado pelo ProtegoLinux"
         echo "[DEFAULT]"
         _padrao backend systemd
         if [[ -n "$bloqueio" ]]; then _padrao banaction "$bloqueio"; fi
